@@ -1,0 +1,77 @@
+# Python / virtual environments / caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Build & binary artifacts
+*.o
+*.so
+*.out
+*.elf
+*.bin
+
+# Large model adapters & checkpoints (distributed via R2 / HuggingFace)
+exported_adapter*/
+exported_lora*/
+archive_adapters/
+checkpoints/
+*.safetensors
+*.pt
+*.ckpt
+
+# Large datasets & legacy metadata (distributed via R2 / HuggingFace; keep v4 leakage audit tracked)
+datasets_built/*
+!datasets_built/v4_leakage_audit.json
+
+# Caches, experiment logs, archives
+data_cache/
+runs/
+*.tar.gz
+*.jsonl.zst
+*.arrow
+*.parquet
+node_modules/
+
+# Paper build sources, large generated JSONs, and redundant root drafts (keep clean docs/ + README)
+PAPER.pdf
+PAPER.typ
+PAPER.md
+BLOG.md
+MODEL_CARD.md
+DATASET_CARD.md
+ARTIFACTS.md
+artifacts_r2_manifest.json
+references.bib
+paper_data.json
+
+# Website, HuggingFace upload staging, and internal infra templates
+site/
+blog/
+hf_cards/
+e2b_template/
+
+# Internal orchestration & ad-hoc runner scripts
+scripts/collect_boat_survivors.py
+scripts/probe_tinker.py
+scripts/run_boat_*.py
+scripts/run_e2b_*.py
+
+# Keep only core v4 PNG figures tracked (ignore duplicate SVGs & legacy v1-v3 plots)
+figures/*
+!figures/v4_effort_and_frontier.png
+!figures/v4_memorization_and_pocs.png
+!figures/humaneval_v4_sota.png
+!figures/benchmark_comparison.png
+!figures/pareto_frontier.png
+!figures/v4_training_curves.png
+
+# Secrets & local environment files
+key.txt
+.env
+.env.*
+*.key
+*.pem
+agent.txt
+.DS_Store

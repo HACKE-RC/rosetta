@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "decomp-verify"
+version = "0.1.0"
+description = "Behaviour-verified differential testing, fuzzing oracle, and RLVR environment for decompiler cleanup"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "Apache-2.0"}
+dependencies = [
+    "tree-sitter>=0.23",
+    "tree-sitter-c>=0.23",
+    "pyyaml>=6.0",
+    "tqdm>=4.66",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+rl = [
+    "tinker",
+    "tinker-cookbook",
+    "tml-renderers",
+    "datasets",
+    "huggingface_hub",
+    "zstandard",
+    "pyarrow",
+    "openai",
+]
+emu = [
+    "unicorn>=2.1",
+    "capstone>=5.0",
+]
+eval = [
+    "pycparser>=2.22",
+    "matplotlib>=3.8",
+    "pandas>=2.2",
+]
+
+[tool.setuptools.packages.find]
+include = ["decomp_verify*"]

@@ -1,0 +1,35 @@
+{
+  "train_rows": 5059,
+  "dev_rows": 232,
+  "v3_train_rows": 4381,
+  "v2_added_rows": 678,
+  "v2_dropped_reasons": {
+    "shingle_ge_070": 167,
+    "exact_ghidra": 3
+  },
+  "eval_files_audited": 10,
+  "tid_overlap": 0,
+  "exact_ref_overlap": 0,
+  "exact_ghidra_overlap": 0,
+  "repo_overlap": 0,
+  "shingle_overlap_ge_070": 0,
+  "max_shingle_jaccard": 0.6825,
+  "slices": {
+    "synth_algo_v3": 1994,
+    "train_struct": 142,
+    "v2_arm64_core": 272,
+    "ghidra100k_v3": 960,
+    "train_rich_abi": 148,
+    "exebench_real_v3": 792,
+    "crash_parity": 385,
+    "exebench": 342,
+    "zerocontam": 24
+  },
+  "opts": {
+    "O0": 1402,
+    "O2": 1459,
+    "O3": 1105,
+    "O1": 1093
+  },
+  "verdict": "CLEAN_ZERO_OVERLAP"
+}
