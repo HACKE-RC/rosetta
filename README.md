@@ -5,7 +5,7 @@
 > **Recompiles != Preserves.** `Rosetta` releases **two** rank-32 PEFT LoRA adapters on `Inkling-2-Mini` (`26.4B` total / `3.4B` active looped-MoE) — **`Rosetta`** (thinking model with an effort dial) and **`Rosetta-Fast`** (no-thinking direct companion) — plus **`Rosetta-Repair`**, an optional 3-turn binary-probe repair loop running on the **exact same `Rosetta` weights**. All models are post-trained against a sandboxed differential fuzzing + `ASan/UBSan` + `Crash-Parity` binary oracle (`decomp_verify/`) over free **Ghidra 12.2** inputs.
 
 **Documentation:** [Overview](docs/README.md) · [Definitions](docs/definitions.md) · [Grading & Verifier](docs/grading.md) · [Training & Corpus](docs/training.md) · [Full Results](docs/results.md) · [Reproduction](docs/reproduction.md)  
-**Downloads:** [Paper (PDF)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/PAPER.pdf) · [Rosetta LoRA Weights (1.48 GB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-adapter/adapter_model.safetensors) · [Datasets (20.7 MB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-v8-datasets.tar.gz) · [Citation](CITATION.bib) · [License](LICENSE)
+**Downloads:** [Paper (PDF)](https://decomp.rcx86.me/PAPER.pdf) · [HuggingFace Model (`rexion-ai/rosetta`)](https://huggingface.co/rexion-ai/rosetta) · [HuggingFace Datasets (`rexion-ai/rosetta-datasets`)](https://huggingface.co/datasets/rexion-ai/rosetta-datasets) · [R2 Weights Mirror (1.48 GB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-adapter/adapter_model.safetensors) · [Citation](CITATION.bib) · [License](LICENSE)
 
 ---
 
