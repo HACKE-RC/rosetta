@@ -574,6 +574,7 @@ def evaluate_split(
     max_inflight: int = 0,
     shard_idx: int = 0,
     num_shards: int = 1,
+    seed_turn1_dir: str = "",
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     rows = load_jsonl(jsonl_path)
     if max_rows > 0:
@@ -620,7 +621,7 @@ def evaluate_split(
                 # High-throughput full-split streaming pipeline:
                 # true sliding-window Tinker sampling + immediate inline budget forcing + overlapped CPU verification!
                 t1_inflight = int(max_inflight) if int(max_inflight) > 0 else (32 if direct_mode else 24)
-                t1_timeout = 120.0 if direct_mode else (480.0 if max_tokens >= 10000 else 240.0)
+                t1_timeout = 120.0 if direct_mode else (600.0 if max_tokens >= 12000 else (420.0 if max_tokens >= 8000 else 240.0))
                 temp = 0.0 if k == 1 else 0.7
                 sp_t1 = types.SamplingParams(max_tokens=max_tokens, temperature=temp, stop=stop_seqs)
                 sp_bf = types.SamplingParams(max_tokens=1600, temperature=0.0, stop=stop_seqs)
@@ -682,9 +683,10 @@ def evaluate_split(
                             bsr = None
                             for b_att in range(3):
                                 try:
+                                    bf_timeout_s = 360.0 if max_tokens >= 12000 else 180.0
                                     bsr = client.sample(
                                         prompt=cont_prompt, num_samples=1, sampling_params=sp_bf
-                                    ).result(timeout=180.0)
+                                    ).result(timeout=bf_timeout_s)
                                     break
                                 except Exception as e:
                                     wait = min(15.0, 2.0 * (b_att + 1))
@@ -747,9 +749,90 @@ def evaluate_split(
 
                 records: list[dict[str, Any]] = [rec_by_idx[i] for i in range(n_total_rows)]
             else:
+              seed_t1_map: dict[str, str] = {}
+              if seed_turn1_dir:
+                  seed_rec_p = Path(seed_turn1_dir) / f"{split_name}_records.jsonl"
+                  if not seed_rec_p.exists():
+                      raise FileNotFoundError(f"seed_turn1_dir missing {seed_rec_p}")
+                  for sr_row in load_jsonl(seed_rec_p):
+                      seed_t1_map[sr_row["task_id"]] = sr_row.get("greedy", {}).get("code", "")
+                  seed_sum_p = Path(seed_turn1_dir) / "summary.json"
+                  if seed_sum_p.exists():
+                      seed_sp = json.loads(seed_sum_p.read_text(encoding="utf-8")).get("splits", {}).get(split_name, {})
+                      if num_shards == 1 and seed_sp.get("total_tokens_t1") is not None:
+                          total_tokens_t1 = int(seed_sp["total_tokens_t1"])
+                      elif seed_sp.get("avg_gen_tokens") is not None:
+                          total_tokens_t1 = int(round(float(seed_sp["avg_gen_tokens"]) * len(rows)))
+                  print(
+                      f"  [{split_name}] Seeded Turn-1 blind candidates from {seed_turn1_dir} "
+                      f"({len(seed_t1_map)} records, t1_tok={total_tokens_t1})",
+                      flush=True,
+                  )
+
+              close_think_toks_cegar = (
+                  tokenizer.encode("\nI have traced the complete logic. Final clean C function:\n", add_special_tokens=False)
+                  + [200004]
+              ) if budget_forcing else []
+              cegar_inflight = int(max_inflight) if int(max_inflight) > 0 else 16
+
+              def _decode_and_force_batch(
+                  prompts_batch: list[types.ModelInput],
+                  resps_batch: list[Any],
+                  *,
+                  is_direct: bool,
+                  num_expected: int,
+              ) -> tuple[list[list[str]], int, int]:
+                  tok_add = 0
+                  bf_add = 0
+                  out_lists: list[list[str]] = []
+                  bf_jobs_local: list[tuple[int, int, types.ModelInput]] = []
+                  for p_idx, sr in enumerate(resps_batch):
+                      if sr is None or not sr.sequences:
+                          out_lists.append([""] * num_expected)
+                          continue
+                      tok_add += sum(len(s.tokens) for s in sr.sequences)
+                      dec_l: list[str] = []
+                      for s_idx, s in enumerate(sr.sequences):
+                          txt = decode_inkling_response(renderer, tokenizer, s.tokens, direct_mode=is_direct)
+                          if (
+                              budget_forcing
+                              and (not is_direct)
+                              and close_think_toks_cegar
+                              and (200004 not in s.tokens or not txt.strip())
+                              and len(s.tokens) >= 32
+                          ):
+                              toks_clean = list(s.tokens)
+                              while toks_clean and toks_clean[-1] in (200006, 200010):
+                                  toks_clean.pop()
+                              cont_prompt = prompts_batch[p_idx].append(
+                                  types.EncodedTextChunk(tokens=toks_clean + close_think_toks_cegar)
+                              )
+                              bf_jobs_local.append((p_idx, s_idx, cont_prompt))
+                          dec_l.append(txt)
+                      out_lists.append(dec_l)
+                  if bf_jobs_local:
+                      sp_bf_local = types.SamplingParams(max_tokens=1600, temperature=0.0, stop=stop_seqs)
+                      bf_resps_local = sample_batch_resilient(
+                          sampling_client,
+                          [x[2] for x in bf_jobs_local],
+                          num_samples=1,
+                          sampling_params=sp_bf_local,
+                          max_inflight=cegar_inflight,
+                          timeout_s=180.0,
+                      )
+                      for (p_idx, s_idx, _), bsr in zip(bf_jobs_local, bf_resps_local):
+                          bf_add += 1
+                          if bsr is not None and bsr.sequences:
+                              tok_add += len(bsr.sequences[0].tokens)
+                              out_lists[p_idx][s_idx] = tokenizer.decode(
+                                  bsr.sequences[0].tokens, skip_special_tokens=True
+                              )
+                  return out_lists, tok_add, bf_add
+
               records = []
-              for start in range(0, len(rows), 16):
-                chunk = rows[start : start + 16]
+              chunk_sz = 64 if seed_turn1_dir else 16
+              for start in range(0, len(rows), chunk_sz):
+                chunk = rows[start : start + chunk_sz]
                 base_msgs_list = [
                     _build_row_cleanup_messages(
                         r,
@@ -766,90 +849,44 @@ def evaluate_split(
                     for msgs in base_msgs_list
                 ]
 
-                # ---- Turn 1 Sampling ----
+                # ---- Turn 1 Sampling (or verbatim seeded blind Turn-1) ----
                 chunk_txts_list: list[list[str]] = []
-                if best_of_n > 1:
+                if seed_turn1_dir:
+                    for r in chunk:
+                        chunk_txts_list.append([seed_t1_map.get(r["task_id"], "")])
+                elif best_of_n > 1:
                     # Sample 1 greedy (temp=0.0) + (best_of_n - 1) diverse (temp=0.7) candidates
                     sp_greedy = types.SamplingParams(max_tokens=max_tokens, temperature=0.0, stop=stop_seqs)
                     sp_div = types.SamplingParams(max_tokens=max_tokens, temperature=0.7, stop=stop_seqs)
                     greedy_resps = sample_batch_resilient(
-                        sampling_client, prompts_list, num_samples=1, sampling_params=sp_greedy, max_inflight=16, timeout_s=120.0
+                        sampling_client, prompts_list, num_samples=1, sampling_params=sp_greedy, max_inflight=cegar_inflight, timeout_s=240.0
                     )
                     div_resps = sample_batch_resilient(
                         sampling_client,
                         prompts_list,
                         num_samples=best_of_n - 1,
                         sampling_params=sp_div,
-                        max_inflight=16,
-                        timeout_s=120.0,
+                        max_inflight=cegar_inflight,
+                        timeout_s=240.0,
                     )
-                    for sr_g, sr_d in zip(greedy_resps, div_resps):
-                        cands: list[str] = []
-                        if sr_g is not None and sr_g.sequences:
-                            total_tokens_t1 += len(sr_g.sequences[0].tokens)
-                            cands.append(
-                                decode_inkling_response(renderer, tokenizer, sr_g.sequences[0].tokens, direct_mode=direct_mode)
-                            )
-                        else:
-                            cands.append("")
-                        if sr_d is not None and sr_d.sequences:
-                            total_tokens_t1 += sum(len(s.tokens) for s in sr_d.sequences)
-                            cands.extend(
-                                decode_inkling_response(renderer, tokenizer, s.tokens, direct_mode=direct_mode)
-                                for s in sr_d.sequences
-                            )
-                        else:
-                            cands.extend([""] * (best_of_n - 1))
-                        chunk_txts_list.append(cands)
+                    g_decs, g_tok, g_bf = _decode_and_force_batch(prompts_list, greedy_resps, is_direct=direct_mode, num_expected=1)
+                    d_decs, d_tok, d_bf = _decode_and_force_batch(prompts_list, div_resps, is_direct=direct_mode, num_expected=best_of_n - 1)
+                    total_tokens_t1 += g_tok + d_tok
+                    total_budget_forced += g_bf + d_bf
+                    for g_l, d_l in zip(g_decs, d_decs):
+                        chunk_txts_list.append([*g_l, *d_l])
                 else:
                     temp = 0.0 if k == 1 else 0.7
-                    t1_inflight = 16 if direct_mode else (4 if num_shards > 1 else 6)
-                    t1_timeout = 120.0 if direct_mode else 240.0
+                    t1_inflight = int(max_inflight) if int(max_inflight) > 0 else (16 if direct_mode else (8 if num_shards > 1 else 12))
+                    t1_timeout = 120.0 if direct_mode else 360.0
                     sp_t1 = types.SamplingParams(max_tokens=max_tokens, temperature=temp, stop=stop_seqs)
                     s_resps = sample_batch_resilient(
                         sampling_client, prompts_list, num_samples=k, sampling_params=sp_t1, max_inflight=t1_inflight, timeout_s=t1_timeout
                     )
-                    bf_jobs: list[tuple[int, int, types.ModelInput]] = []
-                    close_think_toks = (
-                        tokenizer.encode("\nI have traced the complete logic. Final clean C function:\n", add_special_tokens=False)
-                        + [200004]
-                    ) if (budget_forcing and not direct_mode) else []
-                    for p_idx, sr in enumerate(s_resps):
-                        if sr is None:
-                            chunk_txts_list.append([""] * k)
-                        else:
-                            total_tokens_t1 += sum(len(s.tokens) for s in sr.sequences)
-                            dec_list: list[str] = []
-                            for s_idx, s in enumerate(sr.sequences):
-                                txt = decode_inkling_response(renderer, tokenizer, s.tokens, direct_mode=direct_mode)
-                                if budget_forcing and (not direct_mode) and (200004 not in s.tokens or not txt.strip()) and len(s.tokens) >= 32:
-                                    # Single-trajectory s1-style budget forcing: close unfinished thinking block cleanly (zero oracle, zero retry)
-                                    toks_clean = list(s.tokens)
-                                    while toks_clean and toks_clean[-1] in (200006, 200010):
-                                        toks_clean.pop()
-                                    cont_prompt = prompts_list[p_idx].append(
-                                        types.EncodedTextChunk(tokens=toks_clean + close_think_toks)
-                                    )
-                                    bf_jobs.append((p_idx, s_idx, cont_prompt))
-                                dec_list.append(txt)
-                            chunk_txts_list.append(dec_list)
-                    if bf_jobs:
-                        sp_bf = types.SamplingParams(max_tokens=1600, temperature=0.0, stop=stop_seqs)
-                        bf_resps = sample_batch_resilient(
-                            sampling_client,
-                            [x[2] for x in bf_jobs],
-                            num_samples=1,
-                            sampling_params=sp_bf,
-                            max_inflight=t1_inflight,
-                            timeout_s=120.0,
-                        )
-                        for (p_idx, s_idx, _), bsr in zip(bf_jobs, bf_resps):
-                            total_budget_forced += 1
-                            if bsr is not None and bsr.sequences:
-                                total_tokens_t1 += len(bsr.sequences[0].tokens)
-                                chunk_txts_list[p_idx][s_idx] = tokenizer.decode(
-                                    bsr.sequences[0].tokens, skip_special_tokens=True
-                                )
+                    dec_lists, t1_tok_add, t1_bf_add = _decode_and_force_batch(prompts_list, s_resps, is_direct=direct_mode, num_expected=k)
+                    total_tokens_t1 += t1_tok_add
+                    total_budget_forced += t1_bf_add
+                    chunk_txts_list.extend(dec_lists)
 
                 # ---- Zero-Leakage Best-of-N + Non-Regressing Multi-Turn Hybrid CEGAR ----
                 if use_blind_probe:
@@ -926,46 +963,44 @@ def evaluate_split(
                         fresh_pos = [p for p, stag in enumerate(active_stagnant) if not stag]
                         stag_pos = [p for p, stag in enumerate(active_stagnant) if stag]
 
+                        cegar_timeout = 180.0 if turn_direct else 360.0
+
                         if fresh_pos:
                             sp_rep_g = types.SamplingParams(max_tokens=turn_max_tok, temperature=0.0, stop=stop_seqs)
                             total_cegar_calls += len(fresh_pos)
+                            fresh_prompts = [active_prompts[p] for p in fresh_pos]
                             g_resps = sample_batch_resilient(
                                 sampling_client,
-                                [active_prompts[p] for p in fresh_pos],
+                                fresh_prompts,
                                 num_samples=1,
                                 sampling_params=sp_rep_g,
-                                max_inflight=16,
-                                timeout_s=180.0,
+                                max_inflight=cegar_inflight,
+                                timeout_s=cegar_timeout,
                             )
-                            for p, sr in zip(fresh_pos, g_resps):
+                            g_decs, g_tok, g_bf = _decode_and_force_batch(fresh_prompts, g_resps, is_direct=turn_direct, num_expected=1)
+                            total_tokens_cegar += g_tok
+                            total_budget_forced += g_bf
+                            for p, dec_l in zip(fresh_pos, g_decs):
                                 tried_greedy_anchor[active_idxs[p]] = active_anchors[p]
-                                if sr is not None and sr.sequences:
-                                    total_tokens_cegar += len(sr.sequences[0].tokens)
-                                    rep_cands_by_pos[p].append(
-                                        decode_inkling_response(renderer, tokenizer, sr.sequences[0].tokens, direct_mode=turn_direct)
-                                    )
-                                else:
-                                    rep_cands_by_pos[p].append("")
+                                rep_cands_by_pos[p].append(dec_l[0])
 
                         if stag_pos:
                             sp_rep_e = types.SamplingParams(max_tokens=turn_max_tok, temperature=0.5, stop=stop_seqs)
                             total_cegar_calls += len(stag_pos)
+                            stag_prompts = [active_prompts[p] for p in stag_pos]
                             e_resps = sample_batch_resilient(
                                 sampling_client,
-                                [active_prompts[p] for p in stag_pos],
+                                stag_prompts,
                                 num_samples=1,
                                 sampling_params=sp_rep_e,
-                                max_inflight=16,
-                                timeout_s=180.0,
+                                max_inflight=cegar_inflight,
+                                timeout_s=cegar_timeout,
                             )
-                            for p, sr in zip(stag_pos, e_resps):
-                                if sr is not None and sr.sequences:
-                                    total_tokens_cegar += len(sr.sequences[0].tokens)
-                                    rep_cands_by_pos[p].append(
-                                        decode_inkling_response(renderer, tokenizer, sr.sequences[0].tokens, direct_mode=turn_direct)
-                                    )
-                                else:
-                                    rep_cands_by_pos[p].append("")
+                            e_decs, e_tok, e_bf = _decode_and_force_batch(stag_prompts, e_resps, is_direct=turn_direct, num_expected=1)
+                            total_tokens_cegar += e_tok
+                            total_budget_forced += e_bf
+                            for p, dec_l in zip(stag_pos, e_decs):
+                                rep_cands_by_pos[p].append(dec_l[0])
 
                         if cegar_branch_k > 1:
                             n_extra = cegar_branch_k - 1
@@ -976,18 +1011,14 @@ def evaluate_split(
                                 active_prompts,
                                 num_samples=n_extra,
                                 sampling_params=sp_rep_b,
-                                max_inflight=16,
-                                timeout_s=180.0,
+                                max_inflight=cegar_inflight,
+                                timeout_s=cegar_timeout,
                             )
-                            for p, sr in enumerate(b_resps):
-                                if sr is not None and sr.sequences:
-                                    total_tokens_cegar += sum(len(s.tokens) for s in sr.sequences)
-                                    rep_cands_by_pos[p].extend(
-                                        decode_inkling_response(renderer, tokenizer, s.tokens, direct_mode=turn_direct)
-                                        for s in sr.sequences
-                                    )
-                                else:
-                                    rep_cands_by_pos[p].extend([""] * n_extra)
+                            b_decs, b_tok, b_bf = _decode_and_force_batch(active_prompts, b_resps, is_direct=turn_direct, num_expected=n_extra)
+                            total_tokens_cegar += b_tok
+                            total_budget_forced += b_bf
+                            for p, dec_l in enumerate(b_decs):
+                                rep_cands_by_pos[p].extend(dec_l)
 
                         # Blind-probe all repair candidates strictly on the SAME blind probe!
                         rep_pfuts = [
@@ -1115,6 +1146,7 @@ def main() -> None:
     ap.add_argument("--num_shards", type=int, default=1, help="Total number of shards (1 = unsharded)")
     ap.add_argument("--ds_dir", type=str, default=str(repo_root / "datasets_built"))
     ap.add_argument("--out_dir", type=str, default=str(repo_root / "runs/evals"))
+    ap.add_argument("--seed_turn1_dir", type=str, default="", help="Optional existing blind single-pass eval dir to seed Turn-1 candidates for CEGAR")
     args = ap.parse_args()
 
     if args.num_shards < 1:
@@ -1189,6 +1221,7 @@ def main() -> None:
             max_inflight=args.max_inflight,
             shard_idx=args.shard_idx,
             num_shards=args.num_shards,
+            seed_turn1_dir=args.seed_turn1_dir,
         )
         all_summaries["splits"][sp_name] = summary
         with (out_dir / f"{sp_name}_records.jsonl").open("w", encoding="utf-8") as f:

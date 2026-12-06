@@ -21,9 +21,10 @@ checkpoints/
 *.pt
 *.ckpt
 
-# Large datasets & legacy metadata (distributed via R2 / HuggingFace; keep v4 leakage audit tracked)
+# Large datasets & legacy metadata (distributed via R2 / HuggingFace; keep v4 & v8 leakage audits tracked)
 datasets_built/*
 !datasets_built/v4_leakage_audit.json
+!datasets_built/v8_leakage_audit.json
 
 # Caches, experiment logs, archives
 data_cache/

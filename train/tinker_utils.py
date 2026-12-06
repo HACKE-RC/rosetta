@@ -49,9 +49,16 @@ def decode_inkling_response(
 
 def ensure_tinker_key() -> None:
     if not os.environ.get("TINKER_API_KEY"):
-        kp = Path("/home/rc/key.txt")
-        if kp.exists():
-            os.environ["TINKER_API_KEY"] = kp.read_text().strip()
+        candidates = (
+            Path(__file__).resolve().parents[1] / ".tinker.key",
+            Path("/home/rc/key.txt"),
+        )
+        for kp in candidates:
+            if kp.exists():
+                val = kp.read_text().strip()
+                if val:
+                    os.environ["TINKER_API_KEY"] = val
+                    return
 
 
 def resolve_client(client_or_future: Any) -> Any:

@@ -84,3 +84,22 @@ Checkpoints are selected strictly on held-out dev combined reward (`0.5 * dev_si
 `Rosetta+` uses the exact `rl_v4_think_s100_best_s0060` weights with two zero-retrain inference changes (`train/prompts.py`, `eval/eval_suite.py`):
 1. **Single-trajectory budget forcing (`--budget_forcing`) + effort scaling (`--effort 0.55` / `0.95`):** Prevents unfinished long reasoning traces from producing empty C output while enabling deeper reasoning at higher effort settings.
 2. **Unclipped disassembly & ABI prompt rules:** Raises the `asm` snippet cap from `2,600` to `6,000` chars (fixing `-O2/-O3` loop/epilogue truncation) and adds explicit prompt rules against Ghidra's false-`void` return signatures and `const T *` mismatches.
+
+---
+
+## 7. v5–v8 Post-Training Pipeline (`Decomp-SDPO` → `KL-Anchored GSPO` → `Rosetta v8`)
+
+Starting strictly from `Rosetta+` v4 (`rl_v4_think_s100_final_state`) with **`train/prompts.py` held 100% frozen** (zero prompt confounding), `Rosetta v8` (`rl_v8_he_sota_s60_best_s0045`) adds three post-training stages:
+
+1. **Stage 1 — `Decomp-SDPO` (`train/train_sdpo.py`, `decomp_sdpo_rplus_s80`, 80 steps, best: Step 60):**
+   - On-policy Top-20 self-distillation (`batch=24`, `lr=2.5e-5` cosine, `T=0.85`, `effort ∈ {0.35, 0.55, 0.75}`) using frozen `Rosetta+` (`rl_v4_think_s100_best_s0060`) as self-teacher.
+   - Failing rollouts (`weight=1.0`) and dirty passing rollouts (`weight=0.6`) receive privileged teacher targets conditioned on `ref_code`, `sig_proto`, and the exact 52-input verifier counterexample; clean passing rollouts (`weight=0.25`) anchor to the **unprivileged** frozen teacher to limit forgetting.
+   - Pushed held-out dev to `0.8989` (`100%` blind compile, `87.50%` blind match) and lifted `Crash Parity` `+10.0 pts` (`83.33% → 93.33%`), at the cost of increased thinking length (`1,944` OOD / `3,644` Track B tokens) and mild signature drift.
+2. **Stage 2 — `KL-Anchored Verified GSPO` (`train/train_rl.py`, `rl_v7_sdpo_kl_rlvr_s60`, best: Step 15):**
+   - Warm-started from `Decomp-SDPO s60` with a variance-reduced per-token KL leash (`--kl_coef 0.04`) anchored to frozen `Rosetta+` v4 (`rl_v4_think_s100_best_s0060`), calm `lr=6e-6`, `num_substeps=1` (`0.0%` GSPO clipping), DAPO dynamic top-up (`--dynamic_resample --target_active_groups 12`), and the 52-input `--v5_hard_oracle`.
+   - Halved paired OOD-454 forgetting (`+25 / -13` vs. `v4`) and lifted OOD-454 `e=0.55` to **`90.75%`** (`412/454`, `+2.64 pts`).
+3. **Stage 3 — Capability-Targeted Leak-Free Corpus + Length-Calibrated KL-GSPO (`rl_v8_he_sota_s60`, best: Step 45):**
+   - **Disclosure of domain targeting:** Forensic error-bucket analysis of `v4`–`v7` revealed a `3×–7×` structural underrepresentation between `train_rl_v4.jsonl` and HumanEval/MBPP (long `≥2,500`-char Ghidra functions, `.rodata` lookup tables, `malloc`/`realloc` builders, complex `goto` CFGs, `char **` ABIs). We generated `170` fresh standalone C functions (`data/synth_v8_he_targeted.py`), verified `170/170` ASan/UBSan + entropy clean, enriched training corpora with realistic text/punctuation seeds, and decompiled across `O0–O3` (`x86_64`) + `O0/O2` (`aarch64`) via Ghidra 12.2 (`data/build_v8_corpus.py`), adding **`849` rows** (`train_rl_v8.jsonl`: **`5,908` total**).
+   - **5-Layer Anti-Leakage Audit ([`datasets_built/v8_leakage_audit.json`](../datasets_built/v8_leakage_audit.json)):** `0` task-ID, `0` exact-ref, `0` exact-Ghidra, and `0` 5-gram shingle (`≥ 0.70`) overlaps across all 10 `eval_*.jsonl` files (max Jaccard: **`0.2857`**; verdict: **`CLEAN_ZERO_OVERLAP`**).
+   - **Length & high-effort calibration:** Trained from `v7 s15` with `--kl_coef 0.035` anchored to `v4`, `--concise_bonus 0.08`, `--bf_penalty 0.10`, `--rodata_drop_prob 0.02`, `--asm_prob 0.65`, and `--effort_choices 0.35,0.55,0.75,0.95` (`lr=8e-6`, `60` steps, best: Step 45, `0.8822` dev combined / `85.94%` blind dev match).
+   - **Exported PEFT adapter:** Permanently pinned on Tinker (`tinker://3671803f-32df-5432-8c25-305a416d423a:train:0/external_weights/rosetta_v8_s45_ext`) and exported locally to `exported_adapter_rosetta_v8/` (`434` SafeTensors tensors, `1,415.75 MB`).

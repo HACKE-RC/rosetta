@@ -89,6 +89,13 @@ class RewardConfig:
     n_fresh_inputs: int = 16
     max_len_ratio: float = 3.0
     enforce_same_tu_sig: bool = False   # RL-training option for signature-dropped rollouts (NEVER used in blind no-sig CEGAR)
+    # v5 RL environment upgrades (all default off to preserve exact v1-v4 behavior)
+    exact_match_bonus: float = 0.0         # Explicit bonus granted ONLY when all_match (and sig_ok)
+    asan_normal_crash_penalty: float = 0.0 # Penalty when candidate triggers ASan/UBSan fault on normal inputs
+    strict_artifact_decay: bool = False    # Exponential readability decay (0.5 ** artifacts) for leftover Ghidra tokens
+    graded_same_tu_sig: bool = False       # Smooth partial logic credit (capped at 0.55) when same_tu_sig fails
+    use_dict_train_inputs: bool = False    # Prepend binary-only dictionary-guided inputs during split=="train"
+    n_dict_inputs: int = 8                 # Number of binary-dictionary structured inputs prepended during training
 
 
 @dataclass
@@ -115,6 +122,7 @@ class RewardBreakdown:
     length_ratio: float = 0.0
     compile_ms: float = 0.0
     exec_ms: float = 0.0
+    sig_ok: bool = True
     # Optional counterexample for CEGAR feedback
     counterexample_input_hex: str = ""
     counterexample_desc: str = ""
@@ -696,11 +704,26 @@ def _build_eval_inputs(task: TaskSpec, step_seed: int, cfg: RewardConfig, split:
         return probe, len(probe)
 
     base_corpus = task.corpus_train if split == "train" else task.corpus_eval
-    normal: list[bytes] = list(base_corpus[: cfg.n_fuzz_inputs])
+    normal: list[bytes] = []
+    seen_normal: set[bytes] = set()
+    if split == "train" and cfg.use_dict_train_inputs and cfg.n_dict_inputs > 0:
+        h_dict = int(hashlib.sha256(f"{task.task_id}:{step_seed}:train_dict".encode()).hexdigest()[:12], 16)
+        bdict = extract_binary_dictionary(task.ghidra_code, task.rodata)
+        for d_inp in _generate_dictionary_guided_inputs(task.signature, bdict, h_dict, n_structured=cfg.n_dict_inputs):
+            if d_inp not in seen_normal:
+                seen_normal.add(d_inp)
+                normal.append(d_inp)
+    for b_inp in base_corpus[: cfg.n_fuzz_inputs]:
+        if b_inp not in seen_normal:
+            seen_normal.add(b_inp)
+            normal.append(b_inp)
     if cfg.use_fresh_seeds and cfg.n_fresh_inputs > 0:
         h = int(hashlib.sha256(f"{task.task_id}:{step_seed}:{split}".encode()).hexdigest()[:12], 16)
         fresh = generate_seeded_inputs(h, n_inputs=cfg.n_fresh_inputs, include_boundaries=(len(normal) < 4))
-        normal.extend(fresh)
+        for f_inp in fresh:
+            if f_inp not in seen_normal:
+                seen_normal.add(f_inp)
+                normal.append(f_inp)
     elif not normal:
         h = int(hashlib.sha256(f"{task.task_id}:fixed:{split}".encode()).hexdigest()[:12], 16)
         normal = generate_seeded_inputs(h, n_inputs=max(cfg.n_fuzz_inputs, 16), include_boundaries=True)
@@ -866,6 +889,7 @@ def _compute_breakdown_from_outputs(
     *,
     split: str = "train",
     out_specs: Optional[list[tuple[int, str]]] = None,
+    sig_err: Optional[str] = None,
 ) -> RewardBreakdown:
     assert cand_res.outputs is not None
     sig = task.signature
@@ -955,12 +979,15 @@ def _compute_breakdown_from_outputs(
     # Assemble rich counterexample description (up to 3 cases + sanitizer fault line + truncation hint)
     san_line = _extract_sanitizer_fault_line(cand_res.exec_stderr) if cand_crashes > 0 else ""
     trunc_line = _truncation_hint(cand_code)
+    if sig_err:
+        ce_lines.insert(0, f"Signature mismatch: {sig_err}")
     if san_line:
         ce_lines.append(f"Sanitizer diagnostic: {san_line}")
     if trunc_line:
         ce_lines.append(trunc_line)
     ce_desc = "\n".join(ce_lines)
 
+    sig_ok = sig_err is None
     if valid_normal == 0 and n_crash_valid == 0:
         return RewardBreakdown(
             total_reward=cfg.compile_bonus,
@@ -968,13 +995,15 @@ def _compute_breakdown_from_outputs(
             length_ratio=len_ratio,
             compile_ms=cand_res.compile_ms,
             exec_ms=cand_res.exec_ms,
+            sig_ok=sig_ok,
             counterexample_input_hex=first_ce_hex,
             counterexample_desc=ce_desc,
         )
 
     pass_rate = (matched_normal / valid_normal) if valid_normal > 0 else 1.0
     crash_rate = (n_crash_matched / n_crash_valid) if n_crash_valid > 0 else 1.0
-    all_match = (matched_normal == valid_normal) and (n_crash_matched == n_crash_valid)
+    fuzz_all_match = (matched_normal == valid_normal) and (n_crash_matched == n_crash_valid)
+    all_match = fuzz_all_match and sig_ok
 
     # Combine normal equivalence + crash parity
     if n_crash_valid > 0:
@@ -985,8 +1014,10 @@ def _compute_breakdown_from_outputs(
     # Low-entropy guard: if reference returned identical digest on all cases, do not grant readability bonus
     low_entropy = (valid_normal >= 4 and len(ref_digests) < 2)
 
-    # Gate 3: Readability gain ONLY when 100% behaviourally matched (D-LiFT principle!)
+    # Gate 3: Readability gain ONLY when 100% behaviourally matched AND sig_ok (D-LiFT principle!)
     read_gain, m_cand, m_ghidra = compute_readability_gain(cand_code, task.ghidra_code)
+    if cfg.strict_artifact_decay and m_cand.ghidra_artifacts > 0:
+        read_gain *= (0.5 ** m_cand.ghidra_artifacts)
     read_bonus = (cfg.readability_weight * read_gain) if (cfg.use_readability_term and all_match and not low_entropy) else 0.0
 
     # Gate 4: Anti-invention AST penalty (Decompile-Diverge Sec 5.3)
@@ -996,9 +1027,16 @@ def _compute_breakdown_from_outputs(
         if cfg.use_invention_penalty
         else 0.0
     )
+    asan_pen = cfg.asan_normal_crash_penalty if (cfg.asan_normal_crash_penalty > 0.0 and cand_crashes > 0) else 0.0
 
-    total = cfg.compile_bonus + cfg.behaviour_weight * behav_score + read_bonus - inv_pen
-    total = max(0.0, min(1.0, total))
+    if sig_ok:
+        exact_bonus = cfg.exact_match_bonus if all_match else 0.0
+        total = cfg.compile_bonus + cfg.behaviour_weight * behav_score + exact_bonus + read_bonus - inv_pen - asan_pen
+        total = max(0.0, min(1.0, total))
+    else:
+        # Graded ABI shaping: preserve logic gradient on blind rollouts while strictly capping below sig_ok passes
+        total = cfg.compile_bonus + 0.45 * behav_score - inv_pen - asan_pen
+        total = max(0.0, min(0.55, total))
 
     return RewardBreakdown(
         total_reward=total,
@@ -1021,6 +1059,7 @@ def _compute_breakdown_from_outputs(
         length_ratio=len_ratio,
         compile_ms=cand_res.compile_ms,
         exec_ms=cand_res.exec_ms,
+        sig_ok=sig_ok,
         counterexample_input_hex=first_ce_hex,
         counterexample_desc=ce_desc,
     )
@@ -1054,14 +1093,16 @@ def score_candidate(
         )
 
     # Optional Gate 0.5 (RL training for signature-dropped rollouts): enforce same-TU C caller signature compatibility
+    sig_err: Optional[str] = None
     if cfg.enforce_same_tu_sig:
         sig_err = _check_same_tu_signature(cand_code, task.signature, extra_deps=task.extra_deps)
-        if sig_err is not None:
+        if sig_err is not None and not cfg.graded_same_tu_sig:
             return RewardBreakdown(
                 total_reward=0.0,
                 compiled=False,
                 compile_error=sig_err,
                 length_ratio=len_ratio,
+                sig_ok=False,
                 counterexample_desc=_format_compile_failure_desc(cand_code, sig_err),
             )
 
@@ -1110,7 +1151,7 @@ def score_candidate(
         )
 
     return _compute_breakdown_from_outputs(
-        cand_code, task, cfg, all_inputs, n_normal, ref_outs, cand_res, len_ratio, split=split
+        cand_code, task, cfg, all_inputs, n_normal, ref_outs, cand_res, len_ratio, split=split, sig_err=sig_err
     )
 
 
@@ -1178,15 +1219,17 @@ def score_group(
                     )
                 )
                 continue
+            sig_err: Optional[str] = None
             if cfg.enforce_same_tu_sig:
                 sig_err = _check_same_tu_signature(cand_code, task.signature, extra_deps=task.extra_deps)
-                if sig_err is not None:
+                if sig_err is not None and not cfg.graded_same_tu_sig:
                     results.append(
                         RewardBreakdown(
                             total_reward=0.0,
                             compiled=False,
                             compile_error=sig_err,
                             length_ratio=len_ratio,
+                            sig_ok=False,
                             counterexample_desc=_format_compile_failure_desc(cand_code, sig_err),
                         )
                     )
@@ -1210,6 +1253,7 @@ def score_group(
                         compile_error=cand_res.compile_error,
                         length_ratio=len_ratio,
                         compile_ms=cand_res.compile_ms,
+                        sig_ok=(sig_err is None),
                         counterexample_desc=_format_compile_failure_desc(cand_code, cand_res.compile_error),
                     )
                 )
@@ -1226,6 +1270,7 @@ def score_group(
                     len_ratio,
                     split=split,
                     out_specs=out_specs,
+                    sig_err=sig_err,
                 )
             )
         return results

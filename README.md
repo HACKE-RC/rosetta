@@ -2,35 +2,34 @@
 
 **Behaviour-verified reinforcement learning and test-time effort scaling for faithful blind decompilation on free Ghidra.**
 
-> **Recompiles != Preserves.** `Rosetta` is a family of rank-32 PEFT LoRA adapters trained on `Inkling-2-Mini` (`26.4B` total / `3.4B` active looped-MoE) at **`$0` RL GPU cost** via GSPO against a sandboxed differential fuzzing + `ASan/UBSan` + `Crash-Parity` binary oracle (`decomp_verify/`), using free **Ghidra 12.2** inputs.
+> **Recompiles != Preserves.** `Rosetta` releases **two** rank-32 PEFT LoRA adapters on `Inkling-2-Mini` (`26.4B` total / `3.4B` active looped-MoE) — **`Rosetta`** (thinking model with an effort dial) and **`Rosetta-Fast`** (no-thinking direct companion) — plus **`Rosetta-Repair`**, an optional 3-turn binary-probe repair loop running on the **exact same `Rosetta` weights**. All models are post-trained against a sandboxed differential fuzzing + `ASan/UBSan` + `Crash-Parity` binary oracle (`decomp_verify/`) over free **Ghidra 12.2** inputs.
 
 **Documentation:** [Overview](docs/README.md) · [Definitions](docs/definitions.md) · [Grading & Verifier](docs/grading.md) · [Training & Corpus](docs/training.md) · [Full Results](docs/results.md) · [Reproduction](docs/reproduction.md)  
-**Downloads:** [Paper (PDF)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v4/PAPER.pdf) · [Rosetta LoRA Weights (1.42 GB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v4/rosetta-adapter/exported_adapter_rosetta/adapter_model.safetensors) · [v4 Datasets (18.4 MB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v4/rosetta-v4-datasets.tar.gz) · [Citation](CITATION.bib) · [License](LICENSE)
+**Downloads:** [Paper (PDF)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/PAPER.pdf) · [Rosetta LoRA Weights (1.48 GB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-adapter/adapter_model.safetensors) · [Datasets (20.7 MB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-v8-datasets.tar.gz) · [Citation](CITATION.bib) · [License](LICENSE)
 
 ---
 
-## Model Family
+## Models & Test-Time Repair Loop
 
-All v4 models are rank-32 PEFT LoRA adapters (`434` SafeTensors tensors, `1,415.75 MB`, Apache-2.0) trained over our 5-layer leak-free corpus (`5,059` train / `232` dev; `0` overlap across all 10 eval files — [v4_leakage_audit.json](datasets_built/v4_leakage_audit.json)). Multi-turn `Rosetta-Repair` is reported separately from single-pass (`pass@1`) models.
+Two rank-32 PEFT LoRA adapters (`434` SafeTensors tensors, `1,415.75 MiB`, Apache-2.0) on `Inkling-2-Mini`, plus an optional multi-turn repair loop that reuses the flagship `Rosetta` weights without separate weights. `Rosetta` is trained across three post-training stages (`Decomp-SDPO` → KL-anchored `GSPO` → length-calibrated `GSPO`) on our `5,908`-task leak-free corpus (`5,059` base + `849` fresh synthetic Ghidra-decompiled tasks, audited at `0` overlaps and `0.2857` max shingle Jaccard across all 10 eval files — [v8_leakage_audit.json](datasets_built/v8_leakage_audit.json)).
 
-| Model | Mode / Effort | Role | Avg Tok / Func | Blind `pass@1` Highlights (Free Ghidra 12.2) |
+| System | Type & Mode | Role | Avg Tok / Func | Key Results (Free Ghidra 12.2) |
 | --- | --- | --- | ---: | --- |
-| **`Rosetta+`** | `Rosetta` weights + budget forcing, unclipped `6K`-char `asm`, ABI prompt rules (`e=0.55` / `0.95`) | Flagship single-pass reasoning decompiler | `1,790–2,664` (`e=0.55`)<br>`5,684–8,544` (`e=0.95`) | Track B: **85.37%** (`e=0.55`) / **85.52%** (`e=0.95`, `-O0: 94.51%`) Re-exe<br>Track A (text only): **77.13%** Re-exe; 8-Bench: **80.42%** fuzz (**80.65%** `c1437`)<br>OOD-454: **92.29%** (`419/454`), beating `Claude Opus 5.5` (`82.82%`) & `GPT-6 Astra` (`88.55%`) |
-| **`Rosetta`** | Single-pass thinking (`e=0.35`) | Default single-pass reasoning decompiler | `1,128–1,457` | Track B: **81.86%** Re-exe; 8-Bench: **74.34%** fuzz (`75.23%` `c1437`) |
-| **`Rosetta-Fast`** | Single-pass direct (`e=0.00`, zero thinking) | Fast low-latency companion | `252–315` | Track B: **73.63%** Re-exe (beats `DeepSeek-V4` on paid IDA Pro); 8-Bench: **69.95%** fuzz |
-| **`Rosetta-Repair`** | Multi-turn binary-oracle CEGAR (`Hybrid-3`) | Multi-turn self-correcting companion | `1,162` | 8-Bench: **87.31%** fuzz (**87.40%** `c1437`); OOD-454: **93.83%**; **45/108** live ASan PoCs |
+| **`Rosetta`** | LoRA adapter · blind single-pass thinking (`e=0.35 / 0.55 / 0.95`, `rl_v8_he_sota_s60_best_s0045`) | Flagship single-pass reasoning decompiler | `2,048` (`low`)<br>`2,115–2,942` (`med`)<br>`6,704–8,783` (`high`) | Track B: **86.59%** Re-exe / **83.54%** strict fuzz (`high`, `-O3: 86.59%`); **85.37%** at `low`<br>Track A: **78.20%** Re-exe / **74.09%** fuzz; 8-Bench: **81.09%** fuzz (**81.21%** `c1437`), **90.50%** MBPP Re-exe<br>OOD-454: **91.41%** (`415/454`, `0` invented callees), matching struct-dedup `GPT-6 Astra` (`91.41%`); **#1 single-pass F1 (91.07%)** & **22/108** live PoCs (`1.57×` frontier) |
+| **`Rosetta-Fast`** | LoRA adapter · blind single-pass direct (`e=0.00`, zero thinking) | Fast low-latency companion | `252–315` | Track B: **73.63%** Re-exe (beats `DeepSeek-V4` on paid IDA Pro); 8-Bench: **69.95%** fuzz; OOD-454: **83.48%** |
+| *`Rosetta-Repair`* | *Test-time repair loop · 3-turn CEGAR on the **same `Rosetta` weights*** | *Optional binary-probe self-correcting loop* | *`2,105` (OOD)<br>`3,282` (8-Bench)* | *8-Bench: **94.73%** fuzz (**95.20%** `c1437`, **93.60%** HE fuzz); OOD-454: **97.58%** (`443/454`, **98.96%** CVE with `48/48` crashes kept); **27/108** live PoCs (`1.93×` frontier)* |
 
 ---
 
 ## Key Results
 
-All single-pass (`pass@1`) runs use greedy decoding (`temperature=0.0`), zero retries, zero best-of-N reranking, zero runtime oracle feedback, and zero ground-truth prototypes (`--no_signature`). Full per-split tables, confidence intervals, and exact paired McNemar $p$-values are in [docs/results.md](docs/results.md).
+All single-pass (`pass@1`) runs use greedy decoding (`temperature=0.0`), zero retries, zero best-of-N reranking, zero runtime oracle feedback, and zero ground-truth prototypes (`--no_signature`). Multi-turn `Rosetta-Repair` runs on the exact same `Rosetta` weights using a disjoint 32-input binary probe (`seed = 77777`, zero overlap with held-out eval inputs or unit tests) and is always reported separately. Full per-split tables, struct-deduplicated frontier ablations, confidence intervals, and exact paired McNemar $p$-values are in [docs/results.md](docs/results.md).
 
-- **HumanEval-Decompile Track B (`N = 656`, stripped ELF + free Ghidra 12.2):** Blind single-pass `Rosetta+` hits **85.37%** (`e=0.55`, `2,664` tok, `97.41%` compile) and **85.52%** (`e=0.95`, `-O0: 94.51%`, `-O3: 79.27%`, `0` invented callees) Re-exe — outperforming `DeepSeek-V4` on paid IDA Pro (`71.95%`) by **+13.57%**, `SK2Decompile-6.7B` on IDA Pro (`69.0%`) by **+16.52%**, `SK2Decompile-6.7B` on Ghidra (`58.99%`) by **+26.52%** (`p = 4.43e-36`), and untrained `Base Thinking` (`56.86%`) by **+28.66%** (`p = 1.72e-46`). Even frozen HF text alone (**Track A**, no binary/asm) reaches **77.13%** (+5.18% over `DeepSeek-V4` on paid IDA Pro).
-- **Full 8-Benchmark Suite (`N = 1,481`, `x86_64` + `AArch64`):** Blind single-pass `Rosetta+` (`e=0.95`) reaches **80.42%** strict fuzz exact match (`1,191/1,481`; **80.65%** on common-`1,437`, **+23.17%** over `SK2Decompile-6.7B` `57.48%`, `p = 9.89e-62`), surpassing signature-assisted `Rosetta Sig` (`80.08%`) completely blind.
-- **Unseen, Real-World Security & Cross-ISA Suite (`OOD-454` vs. Frontier APIs):** Under identical blind prompts and verifiers across `RealWorld-CVE` (96) + `Zero-Contam` (118) + `Crash-Parity` (60) + `ARM64` (180), `Rosetta+` (`e=0.95`, 3.4B active) achieves **92.29%** (`419/454`, `0` invented callees) — significantly outperforming both **`Claude Opus 5.5`** (`82.82%`, **+9.47%**, `p = 8.91e-07`) and **`GPT-6 Astra`** (`88.55%`, **+3.74%**, `p = 0.0115`, `52` invented callees on `OOD-454` / `115` total). On `RealWorld-CVE`, `Rosetta+` reaches **93.75%** (`-O0: 100.0%`) vs. `GPT-6 Astra` `83.33%` and `Claude Opus 5.5` `40.62%`.
-- **HumanEval Contamination Forensics & `2.07x` Live ASan PoC Recovery:** On stripped `-O0` HumanEval (`N = 164`), `Claude Opus 5.5` (`99.85%` Track B) reproduces **133/164 (81.10%)** of exact original parameter-name tuples verbatim (**41/57, 71.93%** rare multi-arg tuples) vs. **35/164 (21.34%)** (**1/57, 1.75%** rare) for `Rosetta+`. In a blind 186-function downstream security audit (`108` vulnerable, `78` benign), blind single-pass `Rosetta+` (`e=0.95`) yields **29/108 (26.85%)** live ASan-verified crashing exploit PoCs on original vulnerable binaries — **2.07x** both `Claude Opus 5.5` (`14/108`) and `GPT-6 Astra` (`14/108`), and **5.80x** Raw Ghidra (`5/108`).
-- **Audits:** Automated anti-hacking audit across 9 v4 runs (`10,029` functions) finds **`0` passing forbidden constructs** (`CLEAN_ALL_BLOCKED_BY_GUARD`); position-swapped 12-criterion blind readability judge scores `Rosetta` **60–0–0** vs. Raw Ghidra (`8.13` vs. `2.42`) and **37–8–15** (`82.2%` non-tie) vs. `SK2Decompile-6.7B` (`7.62` vs. `6.30`).
+- **HumanEval-Decompile Track B (`N = 656`, stripped ELF + free Ghidra 12.2):** Blind single-pass **`Rosetta`** reaches **86.59% Re-exe / 83.54% strict fuzz** (`high`, `-O3: 86.59%`, `0` invented callees) and **86.59% Re-exe** at `medium` (`2,942` tok) — beating the untrained backbone with the exact same prompt and budget forcing (**`Base high`, `72.87%` Re-exe / `75.61%` fuzz**) by **+13.72 pts Re-exe (`p = 1.40e-13`)** and **+7.93 pts strict fuzz (`p = 3.39e-06`)**, **`Base low` (`76.83%`)** by **+9.76 pts (`p = 2.23e-08`)**, and `DeepSeek-V4` on paid IDA Pro (`71.95%`) by **+14.64 pts**. From frozen HF text alone (**Track A**, no binary/asm), `Rosetta` reaches **78.20% Re-exe / 74.09% strict fuzz** (`+19.21 pts` Re-exe over `SK2Decompile-6.7B` `58.99%`, `p = 3.95e-24`).
+- **Full 8-Benchmark Suite (`N = 1,481`, `x86_64` + `AArch64`):** Blind single-pass **`Rosetta`** (`high`) reaches **81.09%** strict fuzz exact match (`1,201/1,481`; **81.21%** on common-`1,437`, **+23.73 pts** over `SK2Decompile-6.7B` `57.48%`, `p = 3.02e-66`; **+13.98 pts** over untrained `Base` `67.12%`, `p = 6.74e-39`) and **90.50% Re-exe** on MBPP, and hits **79.47%** (`79.75%` `c1437`) at `medium` effort in a quarter of the tokens. Adding the optional 3-turn **`Rosetta-Repair`** loop on the same weights pushes all 8 benchmarks to **94.73%** (`1,403/1,481`; **95.20%** `c1437`, `3,282` avg tok).
+- **Unseen Security & Cross-ISA Suite (`OOD-454` vs. Frontier APIs — Raw & Struct-Dedup):** Across `RealWorld-CVE` (96) + `Zero-Contam` (118) + `Crash-Parity` (60) + `ARM64` (180), blind single-pass **`Rosetta`** (`high`, 3.4B active) scores **91.41%** (`415/454`, `0` invented callees), beating untrained **`Base` (`87.67%`)** by **`+3.74 pts` (`p = 0.0095`)** and raw single-pass `GPT-6 Astra` (`88.55%`, `+2.86 pts`, `p = 0.066`) and `Claude Opus 5.5` (`82.82%`, `+8.59 pts`, `p = 9.78e-06`). Because `57/96` of Opus 5.5's raw CVE misses were duplicate `typedef`/`struct` re-declarations of task-provided headers, we also report **struct-deduplicated** frontier scores: `GPT-6 Astra` rises to **`91.41%`** (tied with `Rosetta`, while still inventing `52` non-existent helper callees vs. `0` for `Rosetta`) and `Claude Opus 5.5` reaches **`94.93%`**. Across the `136` crashing OOD binaries, single-pass `Rosetta` preserves **`127/136`** (`47/48` CVE, `54/54` medium Crash-Parity, `28/34` ARM64). With the optional 3-turn **`Rosetta-Repair`** loop on the same weights, OOD-454 climbs to **97.58%** (`443/454`, `2,105` avg tok, `134/136` crashes kept, `48/48` CVE crashes kept).
+- **HumanEval Contamination Forensics & Downstream Security Audit:** On stripped `-O0` HumanEval (`N = 164`), `Claude Opus 5.5` (`99.85%` Track B) reproduces **133/164 (81.10%)** of exact original parameter-name tuples verbatim (**41/57, 71.93%** rare multi-arg tuples) vs. **37/164 (22.56%)** (**3/57, 5.26%** rare) for `Rosetta` and **35/164 (21.34%)** (**1/57, 1.75%** rare) for `Rosetta-Fast`. In a blind 186-function downstream security audit (`108` vulnerable, `78` benign, uniform `N = 186` denominator), blind single-pass `Rosetta (high)` achieves the **highest single-pass detection F1 (91.07%; 91.48% non-empty)** and yields **22/108 (20.37%)** live ASan-verified crashing exploit PoCs — **1.57×** both `Claude Opus 5.5` (`14/108`) and `GPT-6 Astra` (`14/108`) — while the 3-turn `Rosetta-Repair` loop reaches **27/108 (25.00%, 1.93× frontier)**.
+- **Audits:** Automated AST anti-hacking audits across **18,206 outputs** (`10,029` v4 in `audit_hacking_v4.json` + `8,177` current across 9 runs including `Rosetta-Repair` in `audit_hacking_v8.json`) find **`0` passing forbidden constructs, `0` `#define` aliases, `0` unmatched `exit()` calls, and `0` passing stubs** (`CLEAN_ZERO_CHEATING`). Position-swapped 12-criterion blind readability judge scores `Rosetta` **59–1–0 (98.3%)** vs. Raw Ghidra (`8.27` vs. `2.39`) and **43–5–12 (71.7% overall / 89.6% non-tie)** vs. `SK2Decompile-6.7B` (`7.83` vs. `6.34`).
 
 ![Effort Scaling and Frontier OOD-454 Comparison](figures/v4_effort_and_frontier.png)
 
@@ -38,15 +37,17 @@ All single-pass (`pass@1`) runs use greedy decoding (`temperature=0.0`), zero re
 
 ### Effort-Scaling Summary (Blind Single-Pass `pass@1`, Free Ghidra)
 
-| Model / Effort | Track B (`656`, Re-exe) | Track B Tok | Track A (`656`, Re-exe) | 8-Bench (`1,481` Fuzz) | `c1437` Fuzz | OOD-454 (`454` Fuzz) |
+| Model / Effort | Track B (`656`, Re-exe / Fuzz) | Track B Tok | Track A (`656`, Re-exe) | 8-Bench (`1,481` Fuzz) | `c1437` Fuzz | OOD-454 (`454` Fuzz) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `Base Thinking` (`e=0.35`, 0 RL) | 56.86% | 4,674 | 50.91% | 67.12% | 67.78% | 83.70% |
-| `Rosetta-Fast` (`e=0.00`, direct) | 73.63% | 315 | 64.18% | 69.95% | 70.42% | 83.48% |
-| `Rosetta` (`e=0.35`) | 81.86% | 1,457 | 69.51% | 74.34% | 75.23% | 88.11% |
-| `Rosetta+` (`e=0.55`) | **85.37%** | 2,664 | 75.91% | 77.31% | 77.38% | 88.11% |
-| **`Rosetta+` (`e=0.95`)** | **85.52%** | 8,544 | **77.13%** | **80.42%** | **80.65%** | **92.29%** |
-| *`Rosetta Sig` (`e=0.35`, Track C)* | — | — | *75.76%* | *80.08%* | *80.24%* | *90.53%* |
-| *`Rosetta-Repair` (`Hybrid-3`, multi-turn)* | — | — | *81.25%* | *87.31%* | *87.40%* | *93.83%* |
+| `Base` (`low`, 0 RL) | 76.83% / 77.74% | 5,423 | — | 67.12%* | 67.78%* | — |
+| `Base` (`high`, 0 RL) | 72.87% / 75.61% | 14,402 | — | — | — | 87.67% |
+| `Rosetta-Fast` (`no thinking`) | 73.63% / 69.05% | 315 | 64.18% | 69.95% | 70.42% | 83.48% |
+| `Rosetta` (`low`, `e=0.35`) | 85.37% / 81.55% | 2,048 | — | — | — | — |
+| `Rosetta` (`medium`, `e=0.55`) | **86.59%** / 81.40% | 2,942 | 76.98% | 79.47% | 79.75% | 89.87% |
+| **`Rosetta` (`high`, `e=0.95`)** | **86.59% / 83.54%** | 8,783 | **78.20%** | **81.09%** | **81.21%** | **91.41%** |
+| *`Rosetta-Repair` (3-turn loop, same weights)* | — | — | *92.53%* | *94.73%* | *95.20%* | *97.58%* |
+
+<sub>*8-Bench `Base` row uses the low-effort thinking backbone control (`50.91%` Track A, `83.70%` OOD-454). Prior v4 release numbers (`92.29%` OOD-454, `80.42%` 8-Bench, `85.52%` Track B) are archived in [docs/results.md](docs/results.md).</sub>
 
 ---
 
@@ -56,14 +57,14 @@ All single-pass (`pass@1`) runs use greedy decoding (`temperature=0.0`), zero re
 rosetta/
 ├── docs/                 # Definitions, verifier/grading spec, training setup, full tables, reproduction
 ├── decomp_verify/        # Sandboxed 4-gate behavioral verifier (bwrap + ASan/UBSan + differential fuzzer + R2I + AST audit)
-├── train/                # Prompts, GSPO RL trainer, CEGAR trainer, Tinker utilities
+├── train/                # Prompts, GSPO RL trainer, Decomp-SDPO trainer, CEGAR trainer, Tinker utilities
 ├── eval/                 # Evaluation suite, frontier API harness, McNemar stats, security & anti-hacking audits
 ├── data/                 # Ghidra 12.2 export, Track B stripped-ELF pipeline, leak-free corpus builders
-├── datasets_built/       # v4_leakage_audit.json (JSONL splits distributed via R2 / HuggingFace)
+├── datasets_built/       # v4_leakage_audit.json & v8_leakage_audit.json (JSONL splits distributed via R2 / HuggingFace)
 ├── demo/                 # Headless Ghidra plugin & ZathuraDbg Unicorn Engine integration
-├── scripts/              # Table aggregation, figure generation, standalone LoRA weight export
-├── figures/              # Core v4 evaluation & training figures
-└── tests/                # 42 verifier, prompt, and zero-leakage unit tests
+├── scripts/              # Table aggregation, figure generation, live dashboard, standalone LoRA weight export
+├── figures/              # Core evaluation & training figures (vector SVGs + high-DPI PNGs)
+└── tests/                # 55 verifier, prompt, SDPO/KL, and zero-leakage unit tests
 ```
 
 ---
@@ -72,23 +73,23 @@ rosetta/
 
 ### 1. Run the Verifier & Prompt Test Suite (No API Key Required)
 ```bash
-# Download the frozen v4 datasets + eval splits (18.4 MB)
+# Download the frozen datasets + 10 eval splits (20.7 MB)
 mkdir -p datasets_built
-curl -fL https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v4/rosetta-v4-datasets.tar.gz | tar -xz -C datasets_built
+curl -fL https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-v8-datasets.tar.gz | tar -xz -C datasets_built
 
 PYTHONPATH=. pytest -q tests/
-# 42 passed
+# 55 passed
 ```
 
-### 2. Evaluate `Rosetta+` and `Rosetta-Fast` (Blind Single-Pass `pass@1`)
+### 2. Evaluate `Rosetta`, `Rosetta-Fast`, and `Rosetta-Repair`
 ```bash
 export TINKER_API_KEY="<YOUR_TINKER_API_KEY>"
-ROSETTA_CKPT="tinker://2e75f351-2174-598e-a75d-617275dd3381:train:0/sampler_weights/rl_v4_think_s100_best_s0060"
+ROSETTA_CKPT="tinker://d4af99c8-4b02-5a72-b0cb-4183b58439b6:train:0/sampler_weights/rl_v8_he_sota_s60_best_s0045"
 ROSETTA_FAST_CKPT="tinker://d443a532-ded5-574a-ae26-a257db46e736:train:0/sampler_weights/rl_v4_direct_s140_best_s0040"
 
-# Rosetta+ Track B Pareto knee (effort=0.55 -> 85.37% Re-exe, ~2,664 tok)
+# Rosetta Track B (effort=0.55 -> 86.59% Re-exe, ~2,942 tok; effort=0.95 -> 86.59% Re-exe / 83.54% fuzz)
 PYTHONPATH=. python -u eval/eval_suite.py \
-  --tag rosetta_plus_track_b_e55 --checkpoint "$ROSETTA_CKPT" \
+  --tag rosetta_track_b_e55 --checkpoint "$ROSETTA_CKPT" \
   --splits humaneval_track_b --workers 8 --max_inflight 24 \
   --no_signature --include_param_regs --include_asm \
   --thinking_mode --budget_forcing --effort 0.55 --max_tokens 10240
@@ -99,6 +100,14 @@ PYTHONPATH=. python -u eval/eval_suite.py \
   --splits humaneval_track_b --workers 8 --max_inflight 32 \
   --no_signature --include_param_regs --include_asm \
   --effort 0.0 --max_tokens 1600
+
+# Rosetta-Repair (optional 3-turn binary-probe CEGAR loop on the exact same Rosetta weights)
+PYTHONPATH=. python -u eval/eval_suite.py \
+  --tag rosetta_repair3 --checkpoint "$ROSETTA_CKPT" \
+  --splits realworld_cve,crash_parity,zerocontam,arm64_cross_isa \
+  --include_param_regs --thinking_mode --budget_forcing --effort 0.55 --max_tokens 10240 \
+  --cegar_turns 3 --hybrid_cegar_effort 0.55 --hybrid_cegar_max_tokens 6144 \
+  --workers 4 --max_inflight 20
 ```
 
 See [docs/reproduction.md](docs/reproduction.md) for full 8-benchmark commands, RL training, frontier API runs, security audits, and standalone LoRA weight export.

@@ -375,3 +375,21 @@ def test_cegar_blind_probe_zero_leakage():
     assert sentinel_crash not in inps
 
 
+def test_c99_stdint_macros_and_local_defines_not_counted_as_inventions():
+    """Verify C99 INT*_C/UINT*_C macros, fenv.h, and local #define helpers are exempt from inv_callees."""
+    from decomp_verify.ast_audit import count_inventions
+    ghidra = "uint64_t func0(uint32_t x) { return (uint64_t)x * 2654435761U; }"
+    cand_ok = (
+        "#include <stdint.h>\n"
+        "#include <fenv.h>\n"
+        "#define ROTL32(v, s) (((v) << (s)) | ((v) >> (32 - (s))))\n"
+        "uint64_t func0(uint32_t x) { (void)feclearexcept(FE_ALL_EXCEPT); return (uint64_t)ROTL32(x, 5) + UINT32_C(1) + INT64_C(2); }\n"
+    )
+    cand_bad = "uint64_t func0(uint32_t x) { return invented_helper(x) + UINT32_C(1); }\n"
+    rep_ok = count_inventions(cand_ok, ghidra)
+    rep_bad = count_inventions(cand_bad, ghidra)
+    assert rep_ok.introduced_callees == [], f"Unexpected callee invention: {rep_ok.introduced_callees}"
+    assert rep_bad.introduced_callees == ["invented_helper"]
+
+
+

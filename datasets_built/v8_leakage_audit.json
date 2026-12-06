@@ -1,0 +1,30 @@
+{
+  "train_v4_rows": 5059,
+  "v8_added_rows": 849,
+  "total_train_v8_rows": 5908,
+  "eval_files_audited": 10,
+  "tid_overlap": 0,
+  "exact_ref_overlap": 0,
+  "exact_ghidra_overlap": 0,
+  "shingle_overlap_ge_070": 0,
+  "max_shingle_jaccard_new": 0.2857,
+  "new_by_family": {
+    "rodata_lut": 204,
+    "long_string_fsm": 170,
+    "cstr_array_abi": 70,
+    "long_cfg_simd": 186,
+    "heap_builders": 159,
+    "long_composites": 60
+  },
+  "new_by_arch": {
+    "x86_64": 679,
+    "aarch64": 170
+  },
+  "new_by_opt": {
+    "O0": 255,
+    "O1": 170,
+    "O2": 255,
+    "O3": 169
+  },
+  "verdict": "CLEAN_ZERO_OVERLAP"
+}

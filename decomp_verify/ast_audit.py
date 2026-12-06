@@ -93,6 +93,13 @@ SAFE_LIBC_CALLEES = {
     "malloc", "calloc", "realloc", "aligned_alloc", "free", "qsort", "bsearch", "exit",
     # formatting (pure buffer)
     "snprintf", "sprintf", "sscanf", "vsnprintf", "vsprintf", "vsscanf",
+    # C99 <stdint.h> integer-constant macros (parsed as call_expression by tree-sitter-c)
+    "INT8_C", "INT16_C", "INT32_C", "INT64_C",
+    "UINT8_C", "UINT16_C", "UINT32_C", "UINT64_C",
+    "INTMAX_C", "UINTMAX_C",
+    # C99 <fenv.h> floating-point environment control
+    "feclearexcept", "fegetexceptflag", "feraiseexcept", "fesetexceptflag", "fetestexcept",
+    "fegetround", "fesetround", "fegetenv", "feholdexcept", "fesetenv", "feupdateenv",
     # compiler builtins (bit-ops, overflow-checked arithmetic, math, memory)
     "__builtin_clz", "__builtin_clzl", "__builtin_clzll",
     "__builtin_ctz", "__builtin_ctzl", "__builtin_ctzll",
@@ -499,6 +506,10 @@ def _collect_ast_symbols(code: str) -> tuple[set[str], set[str], set[str], set[s
             fn = n.child_by_field_name("function")
             if fn and fn.type == "identifier":
                 callees.add(src[fn.start_byte:fn.end_byte].decode("utf-8", "ignore"))
+        elif t in ("preproc_def", "preproc_function_def"):
+            name_node = n.child_by_field_name("name")
+            if name_node:
+                defined_funcs.add(src[name_node.start_byte:name_node.end_byte].decode("utf-8", "ignore"))
         elif t == "function_definition":
             decl = n.child_by_field_name("declarator")
             if decl:

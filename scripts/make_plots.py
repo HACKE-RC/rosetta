@@ -283,7 +283,7 @@ def plot_v4_effort_and_frontier() -> None:
     )
 
     # ---- Panel A: Single-Pass Blind Test-Time Compute Scaling ----
-    # Aligned 4-step ladder: e=0.00 (Rosetta-Fast) -> e=0.35 (Rosetta) -> e=0.55 (Rosetta+) -> e=0.95 (Rosetta+)
+    # Aligned 3-step ladder across all 4 suites: e=0.00 (Rosetta-Fast) -> e=0.55 (Rosetta med) -> e=0.95 (Rosetta high)
     tb_map = {r["tag"]: r for r in es.get("track_b", [])}
     ta_map = {r["tag"]: r for r in es.get("track_a", [])}
     b8_map = {r["tag"]: r for r in es.get("bench8", [])}
@@ -291,120 +291,101 @@ def plot_v4_effort_and_frontier() -> None:
 
     ladder_tb = [
         tb_map["v4_direct_s40_track_b_nosig_1shot"],
-        tb_map["v4_think_s60_track_b_nosig_1shot_think8k"],
-        tb_map["rosetta_plus_track_b_e55"],
-        tb_map["rosetta_plus_track_b_e95"],
+        tb_map["rosetta_v8_s45_track_b_e35"],
+        tb_map["rosetta_v8_s45_track_b_e55"],
+        tb_map["rosetta_v8_s45_track_b_e95"],
     ]
-    ladder_ta = [
-        ta_map["v4_direct_s40_track_a_nosig_1shot"],
-        ta_map["rosetta_8bench_nosig_1shot"],
-        ta_map["rosetta_plus_track_a_e55"],
-        ta_map["rosetta_plus_track_a_e95"],
+    ladder_ta_pts = [
+        (0.0, ta_map["v4_direct_s40_track_a_nosig_1shot"]),
+        (2.0, ta_map["rosetta_v8_s45_8bench_e55"]),
+        (3.0, ta_map["rosetta_v8_s45_8bench_e95"]),
     ]
-    ladder_b8 = [
-        b8_map["v4_direct_s40_8bench_nosig_1shot"],
-        b8_map["rosetta_8bench_nosig_1shot"],
-        b8_map["rosetta_plus_8bench_e55"],
-        b8_map["rosetta_plus_8bench_e95"],
+    ladder_b8_pts = [
+        (0.0, b8_map["v4_direct_s40_8bench_nosig_1shot"]),
+        (2.0, b8_map["rosetta_v8_s45_8bench_e55"]),
+        (3.0, b8_map["rosetta_v8_s45_8bench_e95"]),
     ]
-    ladder_ood = [
-        ood_map["v4_direct_s40_8bench_nosig_1shot"],
-        ood_map["rosetta_8bench_nosig_1shot"],
-        ood_map["rosetta_plus_8bench_e55"],
-        ood_map["rosetta_plus_8bench_e95"],
+    ladder_ood_pts = [
+        (0.0, ood_map["v4_direct_s40_8bench_nosig_1shot"]),
+        (2.0, ood_map["rosetta_v8_s45_8bench_e55"]),
+        (3.0, ood_map["rosetta_v8_s45_8bench_e95"]),
     ]
 
     xs = np.arange(4, dtype=float)
-    ys_ood = [float(r["fuzz_pct"]) for r in ladder_ood]
     ys_tb = [float(r["re_exe_pct"]) for r in ladder_tb]
-    ys_b8 = [float(r["fuzz_pct"]) for r in ladder_b8]
-    ys_ta = [float(r["re_exe_pct"]) for r in ladder_ta]
+    xs_ood, ys_ood = [x for x, _ in ladder_ood_pts], [float(r["fuzz_pct"]) for _, r in ladder_ood_pts]
+    xs_b8, ys_b8 = [x for x, _ in ladder_b8_pts], [float(r["fuzz_pct"]) for _, r in ladder_b8_pts]
+    xs_ta, ys_ta = [x for x, _ in ladder_ta_pts], [float(r["re_exe_pct"]) for _, r in ladder_ta_pts]
 
-    # Published external anchors & base control horizontal reference lines
-    base_tb = float(es["controls"]["base_thinking_track_b"]["re_exe_pct"])
+    # Published external anchors & apples-to-apples base controls
+    base_lo = float(es["controls"]["base_plus_track_b_e35"]["re_exe_pct"])
+    base_hi = float(es["controls"]["base_plus_track_b_e95"]["re_exe_pct"])
     ref_lines = [
+        (base_lo, f"Base Track B low ({base_lo:.1f}%, no RL)", PALETTE["base_think"], ":", 1.2),
         (71.95, "DeepSeek-V4 (IDA Pro, 72.0%)", PALETTE["astra"], "--", 1.15),
         (69.00, "SK2Decompile-6.7B (IDA, 69.0%)", PALETTE["sk2decompile_6.7b"], "-.", 1.05),
-        (base_tb, f"Base Thinking Track B ({base_tb:.1f}%)", PALETTE["base_think"], ":", 1.2),
     ]
     for yv, rlbl, col, ls, lw in ref_lines:
         ax_a.axhline(yv, color=col, ls=ls, lw=lw, alpha=0.88, zorder=2)
 
-    # Clean non-overlapping right-aligned reference labels inside quiet lower-right / mid-left bands
-    ax_a.text(3.38, 72.4, "DeepSeek-V4 (IDA, 72.0%)", ha="right", va="bottom", fontsize=7.2, color=PALETTE["astra"],
+    ax_a.text(1.02, base_lo + 0.6, f"Base Track B low ({base_lo:.1f}%; high {base_hi:.1f}%)", ha="center", va="bottom", fontsize=6.9, color=PALETTE["base_think"],
               bbox=dict(boxstyle="round,pad=0.12", facecolor="#ffffff", edgecolor="none", alpha=0.88), zorder=4)
-    ax_a.text(3.38, 68.5, "SK2Decompile-6.7B (IDA, 69.0%)", ha="right", va="top", fontsize=7.2, color=PALETTE["sk2decompile_6.7b"],
+    ax_a.text(3.38, 72.3, "DeepSeek-V4 (IDA, 72.0%)", ha="right", va="bottom", fontsize=7.1, color=PALETTE["astra"],
               bbox=dict(boxstyle="round,pad=0.12", facecolor="#ffffff", edgecolor="none", alpha=0.88), zorder=4)
-    ax_a.text(3.38, base_tb + 0.7, f"Base Thinking Track B ({base_tb:.1f}%)", ha="right", va="bottom", fontsize=7.2, color=PALETTE["base_think"],
+    ax_a.text(3.38, 68.5, "SK2Decompile-6.7B (IDA, 69.0%)", ha="right", va="top", fontsize=7.1, color=PALETTE["sk2decompile_6.7b"],
               bbox=dict(boxstyle="round,pad=0.12", facecolor="#ffffff", edgecolor="none", alpha=0.88), zorder=4)
 
     # Plot the 4 scaling curves
-    ax_a.plot(xs, ys_ood, color=PALETTE["accent_dark"], lw=2.3, ls="-", marker="s", ms=6.2,
+    ax_a.plot(xs_ood, ys_ood, color=PALETTE["accent_dark"], lw=2.3, ls="-", marker="s", ms=6.2,
               markeredgecolor="#ffffff", markeredgewidth=0.9, label="OOD-454 Unseen / Security / ARM64 (Fuzz)", zorder=6)
     ax_a.plot(xs, ys_tb, color=PALETTE["accent"], lw=2.6, ls="-", marker="o", ms=6.8,
               markeredgecolor="#ffffff", markeredgewidth=0.9, label="HumanEval Track B Stripped ELF (Re-exe)", zorder=7)
-    ax_a.plot(xs, ys_b8, color=PALETTE["secondary"], lw=2.2, ls="-", marker="D", ms=5.8,
+    ax_a.plot(xs_b8, ys_b8, color=PALETTE["secondary"], lw=2.2, ls="-", marker="D", ms=5.8,
               markeredgecolor="#ffffff", markeredgewidth=0.9, label="8-Bench Pooled All 1,481 Funcs (Fuzz)", zorder=5)
-    ax_a.plot(xs, ys_ta, color=PALETTE["secondary_light"], lw=2.0, ls="--", marker="^", ms=6.0,
+    ax_a.plot(xs_ta, ys_ta, color=PALETTE["secondary_light"], lw=2.0, ls="--", marker="^", ms=6.0,
               markeredgecolor="#ffffff", markeredgewidth=0.9, label="HumanEval Track A HF Ghidra (Re-exe)", zorder=5)
 
-    # Carefully placed data labels (zero collisions!)
     pill = dict(boxstyle="round,pad=0.10", facecolor="#ffffff", edgecolor="none", alpha=0.86)
-    for i in range(4):
-        # OOD-454: always cleanly above
-        ax_a.text(xs[i], ys_ood[i] + 1.45, f"{ys_ood[i]:.1f}%", ha="center", va="bottom",
+    for x, y in zip(xs_ood, ys_ood):
+        ax_a.text(x, y + 1.45, f"{y:.1f}%", ha="center", va="bottom",
                   fontsize=7.6, fontweight="bold", color=PALETTE["accent_dark"], bbox=pill, zorder=8)
-        # Track B: above at i=0,1,3; below at i=2 so never collides with OOD-454 (88.1%) or 8-Bench (80.4%)
+    for i in range(4):
         if i in (0, 1, 3):
             ax_a.text(xs[i], ys_tb[i] + 1.45, f"{ys_tb[i]:.1f}%", ha="center", va="bottom",
                       fontsize=7.8, fontweight="bold", color=PALETTE["accent"], bbox=pill, zorder=9)
         else:
             ax_a.text(xs[i] + 0.04, ys_tb[i] - 1.9, f"{ys_tb[i]:.1f}%", ha="center", va="top",
                       fontsize=7.8, fontweight="bold", color=PALETTE["accent"], bbox=pill, zorder=9)
-        # 8-Bench Pooled: below at i=0, above at i=1,2,3 (Track A is below at i=0,1,2,3)
-        if i == 0:
-            ax_a.text(xs[i] - 0.04, ys_b8[i] - 1.75, f"{ys_b8[i]:.1f}%", ha="center", va="top",
+    for x, y in zip(xs_b8, ys_b8):
+        if x == 0:
+            ax_a.text(x - 0.04, y - 1.75, f"{y:.1f}%", ha="center", va="top",
                       fontsize=7.4, fontweight="bold", color=PALETTE["secondary_dark"], bbox=pill, zorder=8)
         else:
-            ax_a.text(xs[i], ys_b8[i] + 1.35, f"{ys_b8[i]:.1f}%", ha="center", va="bottom",
+            ax_a.text(x, y + 1.35, f"{y:.1f}%", ha="center", va="bottom",
                       fontsize=7.4, fontweight="bold", color=PALETTE["secondary_dark"], bbox=pill, zorder=8)
-        # Track A: always cleanly below
-        ax_a.text(xs[i], ys_ta[i] - 1.7, f"{ys_ta[i]:.1f}%", ha="center", va="top",
+    for x, y in zip(xs_ta, ys_ta):
+        ax_a.text(x, y - 1.7, f"{y:.1f}%", ha="center", va="top",
                   fontsize=7.3, color=PALETTE["secondary"], bbox=pill, zorder=8)
 
-    # Callout annotations: Track B e=0.55 Pareto knee + OOD-454 continued scaling to e=0.95
     ax_a.annotate(
-        "Track B Pareto knee (e=0.55)\n85.4% at 3.2x fewer tok than e=0.95",
+        "Track B Pareto knee (medium)\n86.6% Re-exe at 2.9K tok\n(high pushes Fuzz to 83.5%)",
         xy=(2.0, ys_tb[2]),
-        xytext=(0.72, 93.8),
+        xytext=(0.78, 95.0),
         ha="center",
         va="center",
-        fontsize=7.3,
+        fontsize=7.2,
         fontweight="bold",
         color=PALETTE["accent_dark"],
         bbox=dict(boxstyle="round,pad=0.30", facecolor=PALETTE["accent_wash"], edgecolor=PALETTE["accent_light"], lw=0.85),
         arrowprops=dict(arrowstyle="->", color=PALETTE["accent"], lw=1.05, connectionstyle="arc3,rad=-0.12"),
         zorder=10,
     )
-    ax_a.annotate(
-        "OOD-454 & 8-Bench\nkeep scaling (+4.2 / +3.1 pts)",
-        xy=(3.0, ys_ood[3]),
-        xytext=(2.32, 97.2),
-        ha="center",
-        va="center",
-        fontsize=7.2,
-        fontweight="bold",
-        color=PALETTE["ink"],
-        bbox=dict(boxstyle="round,pad=0.28", facecolor="#fafafa", edgecolor=PALETTE["rule"], lw=0.85),
-        arrowprops=dict(arrowstyle="->", color=PALETTE["accent_dark"], lw=1.0, connectionstyle="arc3,rad=-0.10"),
-        zorder=10,
-    )
 
     xtick_lbls = [
-        f"e = 0.00\nRosetta-Fast\n({int(round(ladder_b8[0]['avg_tokens'])):,} tok)",
-        f"e = 0.35\nRosetta\n({int(round(ladder_b8[1]['avg_tokens'])):,} tok)",
-        f"e = 0.55\nRosetta+\n({int(round(ladder_b8[2]['avg_tokens'])):,} tok)",
-        f"e = 0.95\nRosetta+\n({int(round(ladder_b8[3]['avg_tokens'])):,} tok)",
+        f"e = 0.00\nRosetta-Fast\n({int(round(ladder_tb[0]['avg_tokens'])):,} tok)",
+        f"e = 0.35\nRosetta (low)\n({int(round(ladder_tb[1]['avg_tokens'])):,} tok)",
+        f"e = 0.55\nRosetta (med)\n({int(round(ladder_tb[2]['avg_tokens'])):,} tok)",
+        f"e = 0.95\nRosetta (high)\n({int(round(ladder_tb[3]['avg_tokens'])):,} tok)",
     ]
     ax_a.set_xticks(xs)
     ax_a.set_xticklabels(xtick_lbls, fontsize=8.3)
@@ -425,13 +406,14 @@ def plot_v4_effort_and_frontier() -> None:
 
     # ---- Panel B: Head-to-Head vs Frontier Models on OOD-454 ----
     ood_sys = fh["ood_454"]
-    mcn = fh.get("mcnemar_ood_454", {}).get("rosetta_plus_8bench_e95", {})
+    supp = json.loads((EVALS_DIR / "paper_verification_supplement.json").read_text(encoding="utf-8"))
+    ded = supp["ood_typedef_dedup"]
 
     b_models = [
-        ("rosetta_plus_8bench_e95", "Rosetta+ (e=0.95, 24B-A3B)", PALETTE["accent"], True),
-        ("omp_astra_ood_nosig_1shot", "GPT-6 Astra (frontier API)", PALETTE["astra"], False),
-        ("omp_opus55_ood_nosig_1shot", "Claude Opus 5.5 (frontier API)", PALETTE["opus"], False),
-        ("base_8bench_nosig_1shot_think8k", "Base Thinking (e=0.35, untrained)", PALETTE["gray_lightest"], False),
+        ("rosetta_v8_s45_8bench_e95", "Rosetta (high, 3.4B active)", PALETTE["accent"], True),
+        ("omp_astra_ood_nosig_1shot", "GPT-6 Astra (raw; ◆ dedup)", PALETTE["astra"], False),
+        ("omp_opus55_ood_nosig_1shot", "Claude Opus 5.5 (raw; ◆ dedup)", PALETTE["opus"], False),
+        ("base_plus_ood_e95", "Base (high, same prompt, no RL)", PALETTE["gray_lightest"], False),
     ]
     b_splits = [
         ("realworld_cve", "RealWorld-CVE\n(n=96)"),
@@ -463,41 +445,34 @@ def plot_v4_effort_and_frontier() -> None:
         bar_tops[tag] = vals
         bar_xs[tag] = list(offs)
         for j, (b, v) in enumerate(zip(bars, vals)):
+            inside_bar = (tag == "omp_astra_ood_nosig_1shot" and j == len(vals) - 1)
             ax_b.text(
                 b.get_x() + b.get_width() / 2.0,
-                v + 1.1,
+                v - 2.0 if inside_bar else v + 1.1,
                 f"{v:.1f}" if j == len(vals) - 1 else f"{v:.0f}",
                 ha="center",
-                va="bottom",
+                va="top" if inside_bar else "bottom",
                 fontsize=7.3 if is_ours else 6.8,
-                fontweight="bold" if is_ours else "normal",
-                color=PALETTE["accent_dark"] if is_ours else PALETTE["label"],
+                fontweight="bold" if (is_ours or inside_bar) else "normal",
+                color="#ffffff" if inside_bar else (PALETTE["accent_dark"] if is_ours else PALETTE["label"]),
                 zorder=6,
             )
 
-    # Clean exact McNemar significance brackets on RealWorld-CVE and Pooled OOD-454
-    def _draw_sig_bracket(ax: plt.Axes, x1: float, x2: float, y: float, h: float, text: str, col: str) -> None:
-        ax.plot([x1, x1, x2, x2], [y, y + h, y + h, y], color=col, lw=0.95, zorder=7)
-        ax.text((x1 + x2) / 2.0, y + h + 0.6, text, ha="center", va="bottom",
-                fontsize=7.3, fontweight="bold", color=col, zorder=8)
+    # Struct-dedup diamonds on RealWorld-CVE (j=0) and Pooled OOD-454 (j=4)
+    for tag, skey, col in [
+        ("omp_astra_ood_nosig_1shot", "astra", PALETTE["astra"]),
+        ("omp_opus55_ood_nosig_1shot", "opus55", PALETTE["opus"]),
+    ]:
+        for j, dval in [(0, ded[skey]["rw_dedup_pct"]), (4, ded[skey]["ood_dedup_pct"])]:
+            xp = bar_xs[tag][j]
+            ax_b.plot([xp, xp], [bar_tops[tag][j] + 4.5, dval - 1.2], color=col, ls=":", lw=0.9, zorder=5)
+            ax_b.scatter([xp], [dval], marker="D", s=26, facecolor="#ffffff", edgecolor=col, lw=1.2, zorder=8)
+            ax_b.text(xp, dval + 2.0, f"{dval:.1f}", ha="center", va="bottom", fontsize=6.7, fontweight="bold", color=col, zorder=9)
 
-    # RealWorld-CVE (j=0)
-    sig_cve_astra = mcn.get("omp_astra_ood_nosig_1shot", {}).get("realworld_cve", {}).get("sig", "*")
-    sig_cve_opus = mcn.get("omp_opus55_ood_nosig_1shot", {}).get("realworld_cve", {}).get("sig", "***")
-    _draw_sig_bracket(ax_b, bar_xs["rosetta_plus_8bench_e95"][0], bar_xs["omp_astra_ood_nosig_1shot"][0], 98.5, 1.5, f"{sig_cve_astra} (+10.4)", PALETTE["astra"])
-    _draw_sig_bracket(ax_b, bar_xs["rosetta_plus_8bench_e95"][0], bar_xs["omp_opus55_ood_nosig_1shot"][0], 104.2, 1.5, f"{sig_cve_opus} (+53.1)", PALETTE["accent_dark"])
-
-    # Pooled OOD-454 (j=4)
-    sig_ood_astra = mcn.get("omp_astra_ood_nosig_1shot", {}).get("POOLED_OOD_454", {}).get("sig", "*")
-    sig_ood_opus = mcn.get("omp_opus55_ood_nosig_1shot", {}).get("POOLED_OOD_454", {}).get("sig", "***")
-    _draw_sig_bracket(ax_b, bar_xs["rosetta_plus_8bench_e95"][4], bar_xs["omp_astra_ood_nosig_1shot"][4], 97.5, 1.5, f"{sig_ood_astra} (+3.7)", PALETTE["astra"])
-    _draw_sig_bracket(ax_b, bar_xs["rosetta_plus_8bench_e95"][4], bar_xs["omp_opus55_ood_nosig_1shot"][4], 103.5, 1.5, f"{sig_ood_opus} (+9.5)", PALETTE["accent_dark"])
-
-    # Concise note explaining Opus 5.5's 40.6% RealWorld-CVE drop (typedef redefinition compile failures)
     ax_b.annotate(
         "57/96 typedef\nredef. compile fails",
         xy=(bar_xs["omp_opus55_ood_nosig_1shot"][0], 35.0),
-        xytext=(bar_xs["omp_opus55_ood_nosig_1shot"][0] + 0.08, 16.5),
+        xytext=(bar_xs["omp_opus55_ood_nosig_1shot"][0] + 0.10, 16.5),
         ha="center",
         va="center",
         fontsize=6.7,
@@ -515,7 +490,7 @@ def plot_v4_effort_and_frontier() -> None:
     ax_b.set_ylim(0, 114.5)
     ax_b.set_yticks([0, 20, 40, 60, 80, 100])
     ax_b.set_ylabel("Strict Fuzz-Oracle Match (%)")
-    ax_b.set_title("(b) Head-to-Head vs. Frontier APIs on 454 Unseen / Security / ARM64 Functions", pad=44)
+    ax_b.set_title("(b) Head-to-Head vs. Frontier APIs on OOD-454 (Raw Bars & Struct-Dedup ◆)", pad=44)
     ax_b.legend(
         loc="lower center",
         bbox_to_anchor=(0.5, 1.008),
@@ -527,7 +502,7 @@ def plot_v4_effort_and_frontier() -> None:
     )
 
     fig.suptitle(
-        "DecompVerify-RL v4 (Rosetta+): Single-Pass Test-Time Compute Scaling & Unseen-Binary Frontier Comparison",
+        "Rosetta (3.4B Active): Single-Pass Test-Time Compute Scaling & Unseen-Binary Frontier Comparison",
         fontsize=11.9,
         fontweight="bold",
         y=0.99,
@@ -558,9 +533,8 @@ def plot_v4_memorization_and_pocs() -> None:
     # ---- Panel A: Forensic HumanEval -O0 Parameter-Tuple Reproduction ----
     mem_specs = [
         ("omp_opus55_track_b_nosig_1shot", "Claude\nOpus 5.5", PALETTE["raw_ghidra"], PALETTE["astra"], False),
-        ("v4_think_s60_track_b_nosig_1shot_think8k", "Rosetta\n(e=0.35)", PALETTE["accent_light"], PALETTE["accent"], True),
-        ("rosetta_plus_track_b_e95", "Rosetta+\n(e=0.95)", PALETTE["accent_light"], PALETTE["accent_dark"], True),
-        ("v4_direct_s40_track_b_nosig_1shot", "Rosetta-Fast\n(e=0.00)", PALETTE["secondary_light"], PALETTE["secondary"], True),
+        ("rosetta_v8_s45_track_b_e95", "Rosetta\n(high)", PALETTE["accent_light"], PALETTE["accent_dark"], True),
+        ("v4_direct_s40_track_b_nosig_1shot", "Rosetta-Fast\n(no think)", PALETTE["secondary_light"], PALETTE["secondary"], True),
         ("omp_astra_track_b_nosig_1shot", "GPT-6\nAstra", PALETTE["raw_ghidra"], PALETTE["astra"], False),
     ]
     mx = np.arange(len(mem_specs), dtype=float)
@@ -593,9 +567,9 @@ def plot_v4_memorization_and_pocs() -> None:
 
     # Forensic contamination callout box pointing cleanly to Opus 5.5
     ax_l.annotate(
-        "Verbatim HumanEval recall from stripped ELFs:\n41/57 (71.9%) rare multi-arg tuples reproduced\n(e.g. paren_string/group_count, music_string/count)\nvs. 1/57 (1.8%) for Rosetta+ & Rosetta-Fast",
+        "Verbatim HumanEval recall from stripped ELFs:\n41/57 (71.9%) rare multi-arg tuples reproduced\n(e.g. paren_string/group_count, music_string/count)\nvs. 3/57 (5.3%) for Rosetta & 1/57 (1.8%) Rosetta-Fast",
         xy=(0.34, 65.5),
-        xytext=(2.62, 76.5),
+        xytext=(2.15, 76.5),
         ha="center",
         va="center",
         fontsize=7.3,
@@ -621,19 +595,21 @@ def plot_v4_memorization_and_pocs() -> None:
     ax_l.legend(handles=leg_l, loc="lower center", bbox_to_anchor=(0.5, 1.008), ncol=2, fontsize=7.2, frameon=True, columnspacing=0.9)
 
     # ---- Panel B: Live ASan-Verified Zero-Day PoC Recovery (N=108) ----
+    supp_path = EVALS_DIR / "paper_verification_supplement.json"
+    s108 = json.loads(supp_path.read_text(encoding="utf-8")).get("security_audit_n108_exact", {}) if supp_path.exists() else {}
+    repair_sa_tag = "rosetta_v8_s45_8bench_repair3" if "rosetta_v8_s45_8bench_repair3" in sa else "v3_flagship_8bench_hybrid3"
     poc_rows = [
         ("Blind pass@1 (Zero-Signature)", [
             ("raw_ghidra", "Raw Ghidra 12.2", PALETTE["raw_ghidra"], False, False),
             ("sk2decompile_6.7b_full", "SK2Decompile-6.7B", PALETTE["llm4decompile_6.7b"], False, False),
             ("omp_opus55_ood_nosig_1shot", "Claude Opus 5.5 (blind)", PALETTE["opus"], False, False),
             ("omp_astra_ood_nosig_1shot", "GPT-6 Astra (blind)", PALETTE["astra"], False, False),
-            ("rosetta_8bench_nosig_1shot", "Rosetta (e=0.35, blind)", PALETTE["accent_light"], False, True),
-            ("rosetta_plus_7bench_e95", "Rosetta+ (e=0.95, blind)", PALETTE["accent"], False, True),
+            ("rosetta_v8_s45_8bench_e55", "Rosetta (medium, blind)", PALETTE["accent_light"], False, True),
+            ("rosetta_v8_s45_8bench_e95", "Rosetta (high, blind)", PALETTE["accent"], False, True),
         ]),
-        ("Signature-Assisted & Multi-Turn Ceiling", [
+        ("3-Turn Repair Loop & Ground-Truth Reference", [
             ("ground_truth_ref", "Ground-Truth Source C (ref)", "#ffffff", True, False),
-            ("v4_flagship_8bench_sig_1shot_think8k", "Rosetta Sig (e=0.35, pass@1)", PALETTE["secondary_light"], False, True),
-            ("v3_flagship_8bench_hybrid3", "Rosetta-Repair (v3 Hybrid-3, multi-turn)", PALETTE["secondary"], False, True),
+            (repair_sa_tag, "Rosetta-Repair (3-turn loop)", PALETTE["secondary"], False, True),
         ]),
     ]
 
@@ -656,22 +632,24 @@ def plot_v4_memorization_and_pocs() -> None:
             if not rec:
                 continue
             cnt = int(rec["poc_verified_count"])
-            nv = int(rec["n_vuln"])
-            f1 = float(rec["f1_pct"])
+            f1 = float(s108[tag]["f1_pct"]) if tag in s108 else float(rec["f1_pct"])
             if is_ref:
                 ax_r.barh(y_pos, cnt, height=0.62, color="#ffffff", edgecolor=PALETTE["pub_edge"], lw=1.2, ls="--", zorder=3)
             else:
                 ax_r.barh(y_pos, cnt, height=0.62, color=col, edgecolor="#ffffff", lw=0.55, zorder=3)
-            if tag == "rosetta_plus_7bench_e95":
+            if tag == "rosetta_v8_s45_8bench_e95":
                 y_rosetta_plus = y_pos
             txt_col = PALETTE["accent_dark"] if col == PALETTE["accent"] else (
                 PALETTE["secondary_dark"] if col == PALETTE["secondary"] else PALETTE["label"]
             )
-            extra = "  [2.07x Frontier]" if tag == "rosetta_plus_7bench_e95" else ""
+            extra = (
+                "  [1.57x Frontier · #1 F1]" if tag == "rosetta_v8_s45_8bench_e95"
+                else ("  [1.93x Frontier]" if tag == "rosetta_v8_s45_8bench_repair3" else "")
+            )
             ax_r.text(
                 cnt + 0.85,
                 y_pos,
-                f"{cnt}/{nv}  (F1 {f1:.1f}%){extra}",
+                f"{cnt}/108  (F1 {f1:.1f}%){extra}",
                 va="center",
                 ha="left",
                 fontsize=7.8,
@@ -696,15 +674,15 @@ def plot_v4_memorization_and_pocs() -> None:
         else:
             tl.set_color(PALETTE["label"])
     ax_r.set_ylim(y_pos - 0.12, -0.52)
-    ax_r.set_xlim(0, 66)
+    ax_r.set_xlim(0, 56 if repair_sa_tag == "rosetta_v8_s45_8bench_repair3" else 66)
     ax_r.set_xticks([0, 10, 20, 30, 40, 50])
     ax_r.set_xlabel("Live ASan-Verified Exploit PoCs Recovered (out of 108 Vulnerable Functions)")
     ax_r.set_title("(b) Live ASan Zero-Day Exploit PoC Recovery & Blind Audit F1", pad=36)
 
     leg_r = [
         mpatches.Patch(facecolor=PALETTE["astra"], label="Frontier API / Baseline (Blind)"),
-        mpatches.Patch(facecolor=PALETTE["accent"], label="Rosetta+ / Rosetta (Blind pass@1)"),
-        mpatches.Patch(facecolor=PALETTE["secondary"], label="Rosetta Sig / Rosetta-Repair (Sig & Multi-Turn)"),
+        mpatches.Patch(facecolor=PALETTE["accent"], label="Rosetta (Blind pass@1)"),
+        mpatches.Patch(facecolor=PALETTE["secondary"], label="Rosetta-Repair (3-Turn Loop, Same Weights)"),
         mpatches.Patch(facecolor="#ffffff", edgecolor=PALETTE["pub_edge"], ls="--", lw=1.1, label="GT Source C Ref"),
     ]
     ax_r.legend(handles=leg_r, loc="lower center", bbox_to_anchor=(0.5, 1.008), ncol=2, fontsize=7.1, frameon=True, columnspacing=0.8)
