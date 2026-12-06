@@ -1,27 +1,26 @@
-# DecompVerify-RL Reference Documentation
+# Rosetta Reference Documentation
 
-Technical reference for the **DecompVerify-RL v4** models, training pipeline, behavioral verifier, benchmark protocols, and verified results. All numbers in this folder are derived directly from raw evaluation records (`paper_data.json` and `runs/evals/stat_tests.json`).
+Technical reference for the **Rosetta** models, multi-stage training pipeline, hardened behavioral verifier, benchmark protocols, and verified results. All numbers in this folder are derived directly from raw evaluation records (`paper_data.json`, `runs/evals/security_audit_qwen38.json`, and `runs/evals/judge_qwen38_*.json`).
 
-## Model Family
+## Model Family & Repair Loop
 
-All v4 models are LoRA-rank-32 adapters trained on **Inkling-2-Mini** (3.4B active parameters MoE) via the free Tinker RL tier (`$0` RL GPU cost) using **free Ghidra 12.2** decompilation inputs.
+All models are LoRA-rank-32 adapters trained on **Inkling-2-Mini** (26.4B total / 3.4B active Looped-MoE) via Tinker (`65.44M` thinking / `69.81M` total rollout tokens) using **free Ghidra 12.2** decompilation inputs.
 
-| Model | Checkpoint / Mode | Role | Typical Tokens / Func | Primary Benchmark Highlights (Blind `pass@1`) |
+| System | Type / Mode | Role | Typical Tokens / Func | Primary Benchmark Highlights (Free Ghidra 12.2) |
 | --- | --- | --- | --- | --- |
-| **`Rosetta`** | `rl_v4_think_s100_best_s0060` (`effort=0.35`) | Single-pass reasoning decompiler | ~1,130–1,460 | Track B: **81.86%** Re-exe; 8-Bench: **74.34%** fuzz |
-| **`Rosetta+`** | Same `Rosetta` weights + zero-retrain inference upgrades (budget forcing, unclipped 6K-char asm, ABI prompt rules, `effort=0.55` or `0.95`) | Flagship single-pass reasoning decompiler | ~1,790–2,660 (`e=0.55`)<br>~5,680–8,540 (`e=0.95`) | Track B: **85.37%** (`e=0.55`) / **85.52%** (`e=0.95`) Re-exe<br>Track A: **77.13%** Re-exe; 8-Bench: **80.42%** fuzz (`80.65%` c1437)<br>OOD-454: **92.29%** (`419/454`), beating Opus 5.5 (`82.82%`) and GPT-6 Astra (`88.55%`) |
-| **`Rosetta-Fast`** | `rl_v4_direct_s140_best_s0040` (`effort=0.00`, direct mode) | Fast zero-thinking companion | ~250–320 | Track B: **73.63%** Re-exe (beats DeepSeek-V4 on IDA Pro); 8-Bench: **69.95%** fuzz |
-| **`Rosetta-Repair`** | `cegar_rl_v3_warm_s50_final` (`Hybrid-3` CEGAR) | Multi-turn binary-oracle self-correcting repair model (v3 companion) | ~760–1,100 (multi-turn) | 8-Bench: **87.31%** fuzz (`87.40%` c1437); OOD-454: **93.83%** |
+| **`Rosetta`** | LoRA adapter (`rl_v8_he_sota_s60_best_s0045`, `e=0.35/0.55/0.95` + budget forcing) | Flagship single-pass reasoning decompiler | `2,048` (`low`)<br>`2,115–2,942` (`med`)<br>`6,704–9,508` (`high`) | Track B: **86.59%** Re-exe / **83.54%** strict fuzz (`high`)<br>Track A: **78.20%** Re-exe; 8-Bench (`1,481`): **81.09%** fuzz (+7.90 pts over BF `Base` `73.19%`)<br>OOD-454: **91.41%** (`415/454`), tying struct-dedup `GPT-6 Astra` (`91.41%`); **78/108** `Qwen3.8-27B` verified PoCs |
+| **`Rosetta-Fast`** | LoRA adapter (`rl_v4_direct_s140_best_s0040`, `e=0.00`, direct mode) | Fast zero-thinking companion | `252–315` | Track B: **73.63%** Re-exe (beats single-pass DeepSeek-V4 on IDA Pro); 8-Bench: **69.95%** fuzz; OOD-454: **83.48%** |
+| *`Rosetta-Repair`* | *Strictly blind `--no_signature` 3-turn CEGAR loop on the **same `Rosetta` weights*** | *Optional symmetric-ASan binary-probe repair loop* | *`2,228` (CVE)<br>`3,555` (8-Bench)* | *8-Bench (`1,481`): **90.48%** fuzz (`1,340/1,481`); OOD-454: **95.59%** (`434/454`, `48/48` CVE crashes kept); **76/108** verified PoCs* |
 
-Exported standalone adapter weights for `Rosetta` live in `exported_adapter_rosetta/` (`434` tensors, `1,415.75 MB`, SafeTensors format).
+Exported standalone adapter weights for `Rosetta` live in `exported_adapter_rosetta_v8/` (`434` tensors, `1,415.75 MB`, SafeTensors format).
 
 ## Document Index
 
-- **[definitions.md](definitions.md)** — Exact definitions of tracks (A/B/C), metrics (Re-com, Re-exe, Fuzz Exact Match, `Div|Pass`, Crash Parity/Absence, R2I, Inventions), and inference regimes (blind `pass@1`, budget forcing, effort dial, CEGAR).
-- **[grading.md](grading.md)** — Verifier pipeline, `bwrap` + ASan/UBSan sandboxing, differential fuzzing oracle (x86-64 native + ARM64 QEMU), AST anti-cheat and anti-invention checks, R2I implementation, and the composite RL reward equation.
-- **[training.md](training.md)** — 5-layer leak-free v4 training corpus (`5,059` train / `232` dev, zero overlap across all 10 eval files), binary feature extraction, RL algorithms, exact hyperparameters, and dev convergence curves.
-- **[results.md](results.md)** — Complete verified tables: effort-scaling curve, 8-benchmark (`1,481` funcs) breakdown, HumanEval Track A/B/C vs. published SOTA, OOD-454 head-to-head vs. `Claude Opus 5.5` and `GPT-6 Astra`, forensic memorization audit, blind readability judge, live ASan PoC audit, and anti-hacking audit.
-- **[reproduction.md](reproduction.md)** — Exact CLI commands to run inference, full evaluations, frontier comparisons, audits, training, weight export, and paper table/plot regeneration.
+- **[definitions.md](definitions.md)** — Exact definitions of tracks (A/B/C), metrics (Re-com, Re-exe, Fuzz Exact Match, `Div|Pass`, Crash Parity/Absence, AST-Read, Inventions), and inference regimes.
+- **[grading.md](grading.md)** — Hardened `bwrap` compilation + execution sandbox, symmetric ASan/UBSan differential fuzzing oracle, Gate-1 AST anti-cheat filter, and `v4`/`v5` composite RL reward equations.
+- **[training.md](training.md)** — 5-layer leak-free training corpus (`5,908` train / `232` dev, zero overlap across all 10 eval files), four-stage training pipeline (`GSPO → Decomp-SDPO → KL-GSPO`), and exact compute counts.
+- **[results.md](results.md)** — Complete verified tables: effort-scaling curve, uniform `1,481`-function 8-benchmark breakdown, HumanEval Track A/B vs. published SOTA, OOD-454 head-to-head vs. `Claude Opus 5.5` and `GPT-6 Astra`, memorization probe, independent `Qwen3.8-27B` readability judge & security audit, and anti-hacking audit.
+- **[reproduction.md](reproduction.md)** — Exact CLI commands to run tests (`59/59`), evaluations, frontier comparisons, independent audits, training, weight export, and paper/figure regeneration.
 
 ## Key Source Files
 

@@ -42,7 +42,7 @@ from decomp_verify.reward import (
     score_candidate_nosig_binary_only,
     score_group,
 )
-from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed
+from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
 from decomp_verify.signatures import extract_c_code, is_truncated_c, parse_c_signature
 from train.prompts import build_cegar_repair_messages, build_cleanup_messages
 from train.task_io import load_jsonl, row_to_nosig_task_spec, row_to_task_spec
@@ -192,13 +192,12 @@ def run_shipped_unit_test(
         c_path = wdir / "test_prog.c"
         bin_path = wdir / "test_prog"
         c_path.write_text(src, encoding="utf-8")
-        try:
-            cc = subprocess.run(
-                ["clang", "-O0", "-w", "-fwrapv", str(c_path), "-lm", "-o", str(bin_path)],
-                capture_output=True,
-                timeout=25,
-            )
-        except subprocess.TimeoutExpired:
+        cc = run_sandboxed_compile(
+            ["clang", "-O0", "-w", "-fwrapv", str(c_path), "-lm", "-o", str(bin_path)],
+            wdir,
+            timeout_s=25.0,
+        )
+        if cc.timed_out:
             return False, False, "compile_timeout"
         if cc.returncode != 0:
             return False, False, cc.stderr.decode("utf-8", "ignore")[:400]
@@ -240,12 +239,21 @@ def _standalone_syntax_probe(cand_text: str, row: dict[str, Any], cfg: RewardCon
         solo_src = "\n".join(p for p in (COMMON_C_HEADERS, extra_deps, cand_code) if p)
         c_path = wdir / "cand_solo.c"
         c_path.write_text(solo_src, encoding="utf-8")
-        cc = subprocess.run(
+        cc = run_sandboxed_compile(
             ["clang", "-c", "-fsyntax-only", "-w", "-fwrapv", str(c_path)],
-            capture_output=True,
-            timeout=8.0,
+            wdir,
+            timeout_s=8.0,
         )
         compile_ms = (time.perf_counter() - t0) * 1000.0
+        if cc.timed_out:
+            return RewardBreakdown(
+                total_reward=0.0,
+                compiled=False,
+                compile_error="compile_timeout",
+                length_ratio=len_ratio,
+                compile_ms=compile_ms,
+                counterexample_desc="Compilation timed out.",
+            )
         if cc.returncode != 0:
             err = cc.stderr.decode("utf-8", "ignore")[:500]
             desc = f"{TRUNCATION_REPAIR_WARNING}\nCompilation failed:\n{err}" if trunc else f"Compilation failed:\n{err}"

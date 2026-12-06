@@ -34,7 +34,8 @@ def _load(rel: str) -> dict[str, Any]:
 PDATA = _load("paper_data.json")
 SUPP = _load("runs/evals/paper_verification_supplement.json")
 MEM = _load("runs/evals/frontier_memorization_audit.json")
-SEC = _load("runs/evals/security_audit_study.json")
+_SEC_Q38 = REPO / "runs/evals/security_audit_qwen38.json"
+SEC = _load("runs/evals/security_audit_qwen38.json") if _SEC_Q38.exists() else _load("runs/evals/security_audit_study.json")
 
 # IBM Plex Sans / IBM Plex Mono (SIL OFL 1.1), vendored in fonts/. Typst resolves SVG text from its
 # font book, so compile with `typst compile --font-path fonts PAPER.typ` (or install fonts/ system-wide).
@@ -54,16 +55,16 @@ GRID = "#ebebeb"       # gridlines
 HAIRLINE = "#d9d9d9"   # box outlines, separators
 SURFACE = "#f6f6f6"    # quiet fills
 
-ORANGE = "#d96b27"     # Rosetta / Rosetta+
-ORANGE_SOFT = "#f0c3a4"
+ORANGE = "#c85200"     # Rosetta (high-contrast burnt orange)
+ORANGE_SOFT = "#f2bfa0"
 ORANGE_TINT = "#fdf5ef"
-BLUE = "#0077bb"       # Rosetta-Fast / Track A / companions
-BLUE_SOFT = "#a6cbe3"
+BLUE = "#005a96"       # Rosetta-Fast / Track A / Rosetta-Repair (deep blue, distinct luminance)
+BLUE_SOFT = "#9ec4df"
 BLUE_TINT = "#eff6fb"
-GRAY1 = "#d2d2d2"      # neutral baseline ramp, light to dark
-GRAY2 = "#aaaaaa"
-GRAY3 = "#7d7d7d"
-GRAY4 = "#555555"
+GRAY1 = "#d6d6d6"      # neutral baseline ramp, wide tonal separation for B&W print
+GRAY2 = "#a8a8a8"
+GRAY3 = "#737373"
+GRAY4 = "#3f3f3f"
 
 # ── Type scale (pt on the printed page) ──────────────────────────────────────
 FS_TICK = 6.2
@@ -153,11 +154,12 @@ class Svg:
 
     def text(self, x: float, y: float, s: str, *, size: float = FS_LABEL, fill: str = TEXT,
              bold: bool = False, anchor: str = "start", italic: bool = False, halo: bool = False,
-             mono: bool = False, opacity: float | None = None) -> None:
+             mono: bool = False, opacity: float | None = None, rotate: float | None = None) -> None:
         if halo:
             self._knockout(x, y, text_width(s, size, bold, mono), size, anchor)
+        tf = f"rotate({rotate:g} {float(x):.2f} {float(y):.2f})" if rotate is not None else None
         self.add(
-            f"<text {_attrs(x=float(x), y=float(y), font_size=float(size), fill=fill, text_anchor=anchor if anchor != 'start' else None, font_style='italic' if italic else None, font_family=MONO if mono else BOLD_FAMILY if bold else None, opacity=opacity)}"
+            f"<text {_attrs(x=float(x), y=float(y), font_size=float(size), fill=fill, text_anchor=anchor if anchor != 'start' else None, font_style='italic' if italic else None, font_family=MONO if mono else BOLD_FAMILY if bold else None, opacity=opacity, transform=tf)}"
             + f">{html.escape(s, quote=False)}</text>"
         )
 

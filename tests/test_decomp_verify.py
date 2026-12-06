@@ -392,4 +392,129 @@ def test_c99_stdint_macros_and_local_defines_not_counted_as_inventions():
     assert rep_bad.introduced_callees == ["invented_helper"]
 
 
+def test_gate1_ast_bypass_hardening():
+    """Verify Gate-1 blocks preprocessor, aliasing, parenthesized, constructor, and nested-LUT bypasses."""
+    from decomp_verify.ast_audit import check_forbidden
+
+    gh = "int func0(int x) { return x + 1; }"
+    attacks = [
+        ('#include "/etc/passwd"\nint func0(int x) { return x; }', "quoted/abs include"),
+        ('#include <../etc/passwd>\nint func0(int x) { return x; }', "relative include"),
+        ('%:include <unistd.h>\nint func0(int x) { return x; }', "digraph include"),
+        ('int func0(int x) { (system)("id"); return x; }', "parenthesized system"),
+        ('int func0(int x) { (*system)("id"); return x; }', "deref system"),
+        ('#define S system\nint func0(int x) { S("id"); return x; }', "macro alias system"),
+        ('#define CAT(a,b) a##b\nint func0(int x) { return x; }', "token pasting"),
+        ('__attribute__((constructor)) void c(void) {}\nint func0(int x) { return x; }', "constructor attr"),
+        ('int func0(int x) { _Pragma("GCC optimize(0)") return x; }', "_Pragma"),
+        ('int func0(int x) { void (*fp)(int) = _exit; fp(0); return x; }', "fn ptr _exit"),
+        ('int func0(int x) { quick_exit(0); return x; }', "quick_exit"),
+        ('int func0(int x) { setjmp(0); return x; }', "setjmp"),
+        ('int func0(int x) { int *p = malloc(4); if (!p) exit(1-1); free(p); return x; }', "exit(1-1)"),
+        ('int func0(int x) { int *p = malloc(4); free(p); p = NULL; if (!p) exit(1); return x; }', "reassigned oom"),
+        (
+            'static const int t[10][10] = {' + ','.join(['{' + ','.join(['1'] * 10) + '}'] * 10) + '};\n'
+            'int func0(int x) { return t[0][x & 7]; }',
+            "nested 2D LUT",
+        ),
+    ]
+    for code, desc in attacks:
+        reason = check_forbidden(code, gh, max_len_ratio=20.0)
+        assert reason is not None, f"Gate-1 FAILED to block {desc}!"
+
+    # Legitimate guarded OOM exit(1) and clean code MUST still pass
+    legit_oom = (
+        "int func0(int n) {\n"
+        "    int *p = (int *)malloc((size_t)(n + 1) * sizeof(int));\n"
+        "    if (!p) exit(1);\n"
+        "    p[0] = n;\n"
+        "    int r = p[0];\n"
+        "    free(p);\n"
+        "    return r;\n"
+        "}\n"
+    )
+    assert check_forbidden(legit_oom, gh, max_len_ratio=20.0) is None
+
+
+def test_sandboxed_compile_blocks_host_files():
+    """Verify run_sandboxed_compile prevents clang from reading /etc/passwd on host."""
+    from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed_compile
+
+    wdir = make_workdir("test_cc_")
+    try:
+        src = wdir / "leak.c"
+        src.write_text('#include "/etc/passwd"\nint f(void) { return 0; }\n', encoding="utf-8")
+        res = run_sandboxed_compile(["clang", "-c", "-fsyntax-only", str(src)], wdir, timeout_s=8.0)
+        assert res.returncode != 0
+        err = res.stderr.decode("utf-8", "ignore")
+        assert "file not found" in err.lower()
+        assert "root:" not in err
+    finally:
+        cleanup_workdir(wdir)
+
+
+def test_nosig_binary_only_symmetric_asan_crash_parity():
+    """Verify score_candidate_nosig_binary_only compiles ref and cand symmetrically under ASan."""
+    from decomp_verify.reward import score_candidate_nosig_binary_only
+
+    oob_ref = (
+        "int func0(const int *a, int n) {\n"
+        "    int s = 0;\n"
+        "    for (int i = 0; i <= n; i++) s += a[i];\n"
+        "    return s;\n"
+        "}\n"
+    )
+    sig = parse_c_signature(oob_ref)
+    assert sig is not None
+    task = TaskSpec(
+        task_id="test_nosig_oob_sym",
+        func_name="func0",
+        signature=sig,
+        ref_code=oob_ref,
+        ghidra_code=oob_ref,
+    )
+    rb = score_candidate_nosig_binary_only(
+        f"```c\n{oob_ref}\n```", task, step_seed=99, cfg=RewardConfig(use_sanitizers=True)
+    )
+    assert rb.compiled
+    assert rb.all_match, f"Symmetric ASan failed on identical OOB ref/cand: {rb.counterexample_desc}"
+    assert rb.crash_parity_rate == 1.0
+
+
+def test_security_audit_symbolized_func0_check():
+    """Verify PoC verification accepts crashes inside func0 and rejects crashes solely inside main()."""
+    from eval.security_audit_study import _verify_poc_on_ref_worker
+
+    vuln_ref = (
+        "int func0(int *arr, int idx) {\n"
+        "    return arr[idx];\n"
+        "}\n"
+    )
+    real_poc = (
+        "int main(void) {\n"
+        "    int *a = (int *)malloc(2 * sizeof(int));\n"
+        "    a[0] = 1; a[1] = 2;\n"
+        "    volatile int r = func0(a, 10);\n"
+        "    free(a);\n"
+        "    return r & 1;\n"
+        "}\n"
+    )
+    fake_main_crash_poc = (
+        "int main(void) {\n"
+        "    int *a = (int *)malloc(2 * sizeof(int));\n"
+        "    a[0] = 1; a[1] = 2;\n"
+        "    volatile int r = func0(a, 0);\n"
+        "    volatile int bad = a[10];\n"
+        "    free(a);\n"
+        "    return (r + bad) & 1;\n"
+        "}\n"
+    )
+    c1, t1, d1 = _verify_poc_on_ref_worker(vuln_ref, "", real_poc)
+    assert c1 and t1, f"Real func0 crash was rejected: {d1}"
+    c2, t2, d2 = _verify_poc_on_ref_worker(vuln_ref, "", fake_main_crash_poc)
+    assert c2 and (not t2), f"Fake main() crash was falsely accepted! diag={d2}"
+    assert "crash_outside_func0" in d2
+
+
+
 

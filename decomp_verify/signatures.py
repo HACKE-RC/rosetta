@@ -82,7 +82,7 @@ LEN_NAME_HINTS = {
     "n", "len", "length", "size", "sz", "cnt", "count", "num", "elems",
     "nelems", "num_elems", "arr_len", "buf_len", "buflen", "cap", "capacity",
     "dim", "width", "rows", "cols", "m", "k", "n1", "n2", "size1", "size2",
-    "lst_size", "ext_count", "operato_size", "operand_size",
+    "lst_size", "ext_count", "operand_size",
 }
 
 OUT_LEN_NAME_HINTS = {
@@ -941,7 +941,7 @@ def parse_c_signature(
                 p.fixed_len = 64
 
     # Pass 4: Promote void-function output scalar arrays from OUT_PTR -> OUT_BUF_ARRAY
-    # and flag non-const char * output buffers (e.g. `letters` in he_1100, `palindrome` in he_1104).
+    # and flag non-const char * output buffers (e.g. caller-allocated string buffers).
     if sig.return_kind == ReturnKind.VOID:
         for i, p in enumerate(raw_params):
             if (

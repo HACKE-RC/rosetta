@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="468pt" height="181pt" viewBox="0 0 468 181" font-family="IBM Plex Sans">
+<circle cx="181.12" cy="6.89" r="2.72" fill="#c85200" stroke="none"/>
+<text x="187.62" y="9" font-size="6.2" fill="#3a3a3a">Rosetta (e = 0.95)</text>
+<path d="M249.16 4.49L252.16 9.74L246.16 9.74Z" fill="#3f3f3f" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="255.66" y="9" font-size="6.2" fill="#3a3a3a">Claude Opus 5.5</text>
+<rect x="310.86" y="4.64" width="4.5" height="4.5" fill="#737373" stroke="#ffffff" stroke-width="0.5"/>
+<text x="319.61" y="9" font-size="6.2" fill="#3a3a3a">GPT-6 Astra</text>
+<circle cx="365.14" cy="6.89" r="1.9" fill="#a8a8a8" stroke="none"/>
+<text x="371.64" y="9" font-size="6.2" fill="#3a3a3a">Base (e = 0.95)</text>
+<path d="M425.43 4.52L427.81 6.89L425.43 9.27L423.06 6.89Z" fill="#ffffff" stroke="#737373" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="431.93" y="9" font-size="6.2" fill="#3a3a3a">Raw Ghidra</text>
+<path d="M327.81 13.99L330.81 19.24L324.81 19.24Z" fill="#ffffff" stroke="#3f3f3f" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="333.56" y="14.14" width="4.5" height="4.5" fill="#ffffff" stroke="#737373" stroke-width="0.8"/>
+<text x="342.31" y="18.5" font-size="6.2" fill="#3a3a3a">Raw strict harness</text>
+<path d="M406.66 13.99L409.66 19.24L403.66 19.24Z" fill="#3f3f3f" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="412.41" y="14.14" width="4.5" height="4.5" fill="#737373" stroke="#ffffff" stroke-width="0.5"/>
+<text x="421.16" y="18.5" font-size="6.2" fill="#3a3a3a">Typedef-dedup</text>
+<line x1="92" y1="28" x2="92" y2="157" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="92" y="165" font-size="6.2" fill="#6f6f6f" text-anchor="middle">30%</text>
+<line x1="139.71" y1="28" x2="139.71" y2="157" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="139.71" y="165" font-size="6.2" fill="#6f6f6f" text-anchor="middle">40%</text>
+<line x1="187.43" y1="28" x2="187.43" y2="157" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="187.43" y="165" font-size="6.2" fill="#6f6f6f" text-anchor="middle">50%</text>
+<line x1="235.14" y1="28" x2="235.14" y2="157" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="235.14" y="165" font-size="6.2" fill="#6f6f6f" text-anchor="middle">60%</text>
+<line x1="282.86" y1="28" x2="282.86" y2="157" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="282.86" y="165" font-size="6.2" fill="#6f6f6f" text-anchor="middle">70%</text>
+<line x1="330.57" y1="28" x2="330.57" y2="157" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="330.57" y="165" font-size="6.2" fill="#6f6f6f" text-anchor="middle">80%</text>
+<line x1="378.29" y1="28" x2="378.29" y2="157" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="378.29" y="165" font-size="6.2" fill="#6f6f6f" text-anchor="middle">90%</text>
+<line x1="426" y1="28" x2="426" y2="157" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="426" y="165" font-size="6.2" fill="#6f6f6f" text-anchor="middle">100%</text>
+<text x="84" y="45.38" font-size="6.8" fill="#3a3a3a" text-anchor="end">RealWorld-CVE (96)</text>
+<path d="M361.39 40.62L363.77 43L361.39 45.38L359.02 43Z" fill="#ffffff" stroke="#737373" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="361.39" cy="43" r="1.9" fill="#a8a8a8" stroke="none"/>
+<line x1="146.47" y1="37" x2="409.68" y2="37" stroke="#3f3f3f" stroke-width="0.6"/>
+<path d="M412.28 37L409.68 38.61L409.68 35.39Z" fill="#3f3f3f" stroke="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M142.67 34.6L145.67 39.85L139.67 39.85Z" fill="#ffffff" stroke="#3f3f3f" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M416.08 34.6L419.08 39.85L413.08 39.85Z" fill="#3f3f3f" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="350.26" y1="49" x2="404.71" y2="49" stroke="#737373" stroke-width="0.6"/>
+<path d="M407.31 49L404.71 50.61L404.71 47.39Z" fill="#737373" stroke="none" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="344.21" y="46.75" width="4.5" height="4.5" fill="#ffffff" stroke="#737373" stroke-width="0.8"/>
+<rect x="408.86" y="46.75" width="4.5" height="4.5" fill="#737373" stroke="#ffffff" stroke-width="0.5"/>
+<circle cx="391.22" cy="43" r="3.2" fill="#c85200" stroke="#ffffff" stroke-width="0.7"/>
+<text x="464" y="45.17" font-size="6.2" fill="#c85200" text-anchor="end">92.7%</text>
+<text x="84" y="69.38" font-size="6.8" fill="#3a3a3a" text-anchor="end">Zero-Contam (118)</text>
+<path d="M405.77 64.62L408.14 67L405.77 69.38L403.39 67Z" fill="#ffffff" stroke="#737373" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="389.59" cy="67" r="1.9" fill="#a8a8a8" stroke="none"/>
+<path d="M413.88 58.6L416.88 63.85L410.88 63.85Z" fill="#3f3f3f" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="387.34" y="70.75" width="4.5" height="4.5" fill="#737373" stroke="#ffffff" stroke-width="0.5"/>
+<circle cx="405.77" cy="67" r="3.2" fill="#c85200" stroke="#ffffff" stroke-width="0.7"/>
+<text x="464" y="69.17" font-size="6.2" fill="#c85200" text-anchor="end">95.8%</text>
+<text x="84" y="93.38" font-size="6.8" fill="#3a3a3a" text-anchor="end">Crash-Parity (60)</text>
+<path d="M362.4 88.62L364.77 91L362.4 93.38L360.02 91Z" fill="#ffffff" stroke="#737373" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="386.25" cy="91" r="1.9" fill="#a8a8a8" stroke="none"/>
+<path d="M386.25 82.6L389.25 87.85L383.25 87.85Z" fill="#3f3f3f" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="352.18" y="94.75" width="4.5" height="4.5" fill="#737373" stroke="#ffffff" stroke-width="0.5"/>
+<circle cx="378.29" cy="91" r="3.2" fill="#c85200" stroke="#ffffff" stroke-width="0.7"/>
+<text x="464" y="93.17" font-size="6.2" fill="#c85200" text-anchor="end">90.0%</text>
+<text x="84" y="117.38" font-size="6.8" fill="#3a3a3a" text-anchor="end">ARM64 (180)</text>
+<path d="M362.4 112.62L364.77 115L362.4 117.38L360.02 115Z" fill="#ffffff" stroke="#737373" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="349.13" cy="115" r="1.9" fill="#a8a8a8" stroke="none"/>
+<path d="M391.55 106.6L394.55 111.85L388.55 111.85Z" fill="#3f3f3f" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="376.04" y="118.75" width="4.5" height="4.5" fill="#737373" stroke="#ffffff" stroke-width="0.5"/>
+<circle cx="370.32" cy="115" r="3.2" fill="#c85200" stroke="#ffffff" stroke-width="0.7"/>
+<text x="464" y="117.17" font-size="6.2" fill="#c85200" text-anchor="end">88.3%</text>
+<text x="84" y="147.38" font-size="6.8" fill="#1c1c1c" text-anchor="end" font-family="IBM Plex Sans SmBld">Pooled OOD-454</text>
+<path d="M373.47 142.62L375.84 145L373.47 147.38L371.09 145Z" fill="#ffffff" stroke="#737373" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="367.17" cy="145" r="1.9" fill="#a8a8a8" stroke="none"/>
+<line x1="347.83" y1="139" x2="395.41" y2="139" stroke="#3f3f3f" stroke-width="0.6"/>
+<path d="M398.01 139L395.41 140.61L395.41 137.39Z" fill="#3f3f3f" stroke="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M344.03 136.6L347.03 141.85L341.03 141.85Z" fill="#ffffff" stroke="#3f3f3f" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M401.81 136.6L404.81 141.85L398.81 141.85Z" fill="#3f3f3f" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="375.17" y1="151" x2="378.61" y2="151" stroke="#737373" stroke-width="0.6"/>
+<path d="M381.21 151L378.61 152.61L378.61 149.39Z" fill="#737373" stroke="none" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="369.12" y="148.75" width="4.5" height="4.5" fill="#ffffff" stroke="#737373" stroke-width="0.8"/>
+<rect x="382.76" y="148.75" width="4.5" height="4.5" fill="#737373" stroke="#ffffff" stroke-width="0.5"/>
+<line x1="368.31" y1="145" x2="399.76" y2="145" stroke="#c85200" stroke-width="0.9"/>
+<line x1="368.31" y1="142.8" x2="368.31" y2="147.2" stroke="#c85200" stroke-width="0.9"/>
+<line x1="399.76" y1="142.8" x2="399.76" y2="147.2" stroke="#c85200" stroke-width="0.9"/>
+<circle cx="385.01" cy="145" r="3.2" fill="#c85200" stroke="#ffffff" stroke-width="0.7"/>
+<text x="464" y="147.17" font-size="6.2" fill="#c85200" text-anchor="end" font-family="IBM Plex Sans SmBld">91.4%</text>
+<text x="259" y="177" font-size="6.8" fill="#3a3a3a" text-anchor="middle">Strict fuzz-oracle match (%)</text>
+</svg>

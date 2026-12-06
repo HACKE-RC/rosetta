@@ -72,24 +72,25 @@ Evaluated under the exact same blind zero-signature prompt, extractor, and verif
 
 ### 4A. Unseen, Real-World Security & Cross-ISA Suite (`OOD-454`, `N = 454`)
 
-| System | RealWorld-CVE (`96`) | Zero-Contam (`118`) | Crash-Parity (`60`) | ARM64 (`180`) | Pooled OOD-454 (`454`) | 95% CI | Build (%) | R2I | Inv. Callees |
+| System | RealWorld-CVE (`96`) | Zero-Contam (`118`) | Crash-Parity (`60`) | ARM64 (`180`) | Pooled OOD-454 (`454`) | Clustered 95% CI | Build (%) | AST-Read | Inv. Callees |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |
-| `SK2Decompile-6.7B` | 28.12 | 49.15 | 63.33 | 58.89 | 50.44 (`229/454`) | `[46.0, 54.9]` | 87.2 | 91.5 | 0 |
-| `Claude Opus 5.5` (`medium`, raw) | 40.62 | **97.46** | **91.67** | **92.78** | 82.82 (`376/454`) | `[79.3, 86.3]` | 87.4 | 88.2 | 2 |
-| `Rosetta-Fast` (`no thinking`) | 77.08 | 88.14 | **91.67** | 81.11 | 83.48 (`379/454`) | `[80.0, 86.8]` | **99.6** | 88.2 | 0 |
-| `Base` (`high`, 0 RL) | 86.46 | 92.37 | **91.67** | 83.89 | 87.67 (`398/454`) | `[84.8, 90.7]` | 92.1 | 71.3 | 0 |
-| `GPT-6 Astra` (`medium`, raw) | 83.33 | 92.37 | 85.00 | 90.00 | 88.55 (`402/454`) | `[85.5, 91.4]` | 95.4 | 83.1 | 52 |
-| `Rosetta` (`medium`) | 88.54 | 91.53 | **91.67** | 88.89 | 89.87 (`408/454`) | `[87.0, 92.7]` | 97.8 | **88.9** | **0** |
-| `GPT-6 Astra` (`medium`, **struct-dedup**) | 96.88 | 92.37 | 85.00 | 90.00 | 91.41 (`415/454`) | — | 98.2 | 83.1 | 52 |
-| **`Rosetta` (`high`, 3.4B active)** | 92.71 | 95.76 | 90.00 | 88.33 | **91.41 (`415/454`)** | `[88.8, 93.8]` | 97.6 | 87.9 | **0** |
-| `Claude Opus 5.5` (`medium`, **struct-dedup**) | **97.92** | **97.46** | **91.67** | **92.78** | **94.93 (`431/454`)** | — | **100.0** | 88.2 | 2 |
-| *`Rosetta-Repair` (3-turn loop, same weights)* | *98.96* | *94.92* | *98.33* | *98.33* | *97.58 (`443/454`)* | *`[96.0, 98.9]`* | *99.1* | *88.8* | *0* |
+| `Raw Ghidra 12.2` | 86.46 | 95.76 | 86.67 | 86.67 | 88.99 (`404/454`) | — | 92.5 | 28.0 | 0 |
+| `SK2Decompile-6.7B` | 28.12 | 49.15 | 63.33 | 58.89 | 50.44 (`229/454`) | — | 87.2 | 91.5 | 0 |
+| `Claude Opus 5.5` (`medium`, raw) | 40.62 | **97.46** | **91.67** | **92.78** | 82.82 (`376/454`) | — | 87.4 | 88.2 | 0 |
+| `Rosetta-Fast` (`no thinking`) | 77.08 | 88.14 | **91.67** | 81.11 | 83.48 (`379/454`) | — | **99.6** | 88.2 | 0 |
+| `Base` (`high`, BF, 0 RL) | 86.46 | 92.37 | **91.67** | 83.89 | 87.67 (`398/454`) | — | 92.1 | 71.3 | 0 |
+| `GPT-6 Astra` (`medium`, raw) | 83.33 | 92.37 | 85.00 | 90.00 | 88.55 (`402/454`) | — | 95.4 | 83.1 | 0 |
+| `Rosetta` (`medium`) | 88.54 | 91.53 | **91.67** | 88.89 | 89.87 (`408/454`) | — | 97.8 | 88.9 | **0** |
+| `GPT-6 Astra` (`medium`, **struct-dedup**) | 96.88 | 92.37 | 85.00 | 90.00 | 91.41 (`415/454`) | — | 98.2 | 83.1 | 0 |
+| **`Rosetta` (`high`, 3.4B active)** | 92.71 | 95.76 | 90.00 | 88.33 | **91.41 (`415/454`)** | `[87.9, 94.5]` | 97.6 | 87.9 | **0** |
+| `Claude Opus 5.5` (`medium`, **struct-dedup**) | **97.92** | **97.46** | **91.67** | **92.78** | **94.93 (`431/454`)** | — | **100.0** | 88.2 | 0 |
+| *`Rosetta-Repair` (strictly blind 3-turn, same weights)* | *97.92* | *94.92* | *90.00* | *96.67* | *95.59 (`434/454`)* | *`[93.3, 97.6]`* | *98.9* | *89.4* | *0* |
 
 Exact paired McNemar tests on OOD-454:
-- **`Rosetta (high)` vs. `Base (high, 0 RL)`:** `91.41% vs. 87.67%` (**`+3.74%`**, `+28/-11`, **`p = 0.0095`**).
-- **Raw single-pass vs. frontiers:** `Rosetta (high)` beats raw `Claude Opus 5.5` by **`+8.59%`** (`+58/-19`, **`p = 9.78e-06`**) and leads raw `GPT-6 Astra` by `+2.86%` (`+28/-15`, `p = 0.066`).
-- **Struct-dedup vs. frontiers:** After stripping duplicate task-provided struct definitions from frontier outputs, `Rosetta` (`91.41%`) ties **`GPT-6 Astra` (`91.41%`)** while inventing **`0` helper callees** (vs. `52` for `Astra` on OOD-454 / `115` total), and trails **`Claude Opus 5.5` (`94.93%`)**. Adding the optional 3-turn `Rosetta-Repair` binary-probe loop on the exact same `Rosetta` weights reaches **`97.58%` (`443/454`)** at `2,105` avg tok/fn.
-- **Crash preservation (`136` crashing OOD functions = `48` CVE + `54` Crash-Parity + `34` ARM64):** `Rosetta (high)` keeps **`127/136`** (`47/48` CVE, `52/54` CP, `28/34` ARM64) and `Rosetta (medium)` keeps **`127/136`** (`47/48` CVE, **`54/54` CP**, `26/34` ARM64, `0` build fails) — ahead of `Base (high)` (`123/136`), raw `Astra` (`117/136`), raw `Opus 5.5` (`93/136`), and struct-dedup `Opus 5.5` (`125/136`). With `Rosetta-Repair`, crash preservation reaches **`134/136`** (`48/48` CVE, `53/54` CP, `33/34` ARM64).
+- **`Rosetta (high)` vs. `Base (high, 0 RL)`:** `91.41% vs. 87.67%` (**`+3.74%`**, `+28/-11`, **`p = 0.0095`**, Holm-adjusted **`p = 0.0379`**).
+- **Raw single-pass vs. frontiers:** `Rosetta (high)` beats raw `Claude Opus 5.5` by **`+8.59%`** (`+58/-19`, **`p = 9.78e-06`**) and leads raw `GPT-6 Astra` by `+2.86%` (`+28/-15`, `p = 0.066`, n.s.).
+- **Struct-dedup vs. frontiers:** After stripping duplicate task-provided struct definitions from frontier outputs, `Rosetta` (`91.41%`) ties **`GPT-6 Astra` (`91.41%`)** and trails **`Claude Opus 5.5` (`94.93%`, `p = 0.0052`)**. Under our fixed AST invention counter (whitelisting C99 `INT*_C`/`UINT*_C` macros, `<fenv.h>`, and local `#define` macros), `Rosetta`, `Astra`, and `Opus` all exhibit **`0` invented callees** on OOD-454 (`2` total invented symbols for Astra, `3` for Opus, `3` for Rosetta). Adding the strictly blind (`--no_signature`) 3-turn `Rosetta-Repair` loop on the exact same `Rosetta` weights reaches **`95.59%` (`434/454`)** (`97.92%` CVE with `48/48` crashes kept, `0.0%` CA).
+- **Crash preservation (`136` crashing OOD functions = `48` CVE + `54` Crash-Parity + `34` ARM64):** `Rosetta (high)` keeps **`127/136`** (`47/48` CVE, `52/54` CP, `28/34` ARM64) and `Rosetta (medium)` keeps **`127/136`** (`47/48` CVE, **`54/54` CP**, `26/34` ARM64, `0` build fails) — ahead of `Base (high)` (`123/136`), raw `Astra` (`117/136`), raw `Opus 5.5` (`93/136`), and struct-dedup `Opus 5.5` (`125/136`). With strictly blind `Rosetta-Repair`, crash preservation reaches **`133/136`** (`48/48` CVE, `51/54` CP, `34/34` ARM64).
 
 ### 4B. HumanEval Contamination & Forensic Memorization Probe (`N = 164` Stripped `-O0` Tasks)
 
@@ -100,42 +101,45 @@ On public HumanEval Track B (`N = 656`), `Claude Opus 5.5` scores `99.85%` Re-ex
 | `Claude Opus 5.5` | **133 / 164 (81.10%)** | **41 / 57 (71.93%)** | Strong verbatim HumanEval recall (e.g., `(paren_string, returnSize)`, `(music_string, count)`) |
 | `Rosetta` (`high`) | 37 / 164 (22.56%) | 3 / 57 (5.26%) | Generic idioms only (e.g., `(strings, count)`) |
 | `Rosetta-Fast` (`no thinking`) | 35 / 164 (21.34%) | 1 / 57 (1.75%) | Generic idioms only |
-| `GPT-6 Astra` | 17 / 164 (10.37%) | 2 / 57 (3.51%) | Genuine reasoning on HumanEval; tied by `Rosetta` on dedup OOD-454 |
+| `Base` (`low`, BF, no RL) | 23 / 164 (14.02%) | 2 / 57 (3.51%) | Untrained backbone baseline |
+| `GPT-6 Astra` | 17 / 164 (10.37%) | 2 / 57 (3.51%) | Low parameter-name recall; tied by `Rosetta` on dedup OOD-454 |
 
-## 5. Downstream Security Auditing & Live ASan PoC Recovery (`N = 186`: 108 Vulnerable, 78 Benign)
+## 5. Independent Cross-Family Security Audit (`Qwen/Qwen3.8-27B`, `N = 186`: 108 Vulnerable, 78 Benign)
 
-Fixed blind security auditor (`runs/evals/security_audit_study.json`, uniform `N = 186` / `108` vulnerable denominator from `paper_verification_supplement.json["security_audit_n108_exact"]`):
+Independent cross-family security auditor (`runs/evals/security_audit_qwen38.json`, `--no_sig_proto`, comments stripped, symbolized `func0` ASan stack-frame verification via `llvm-symbolizer`, uniform `N = 186` / `108` vulnerable denominator):
 
-| System | Mode | Precision (%) | Recall (%) | F1 (%) | FPR (%) | Exact CWE (%) | PoC Compiled (%) | Live ASan-Verified PoCs |
+| System | Mode | Precision (%) | Recall (%) | F1 (%) | FPR (%) | Exact CWE (%) | PoC Compiled (%) | Verified PoCs (`func0`) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `Raw Ghidra` | Baseline | 67.76 | **95.37** | 79.23 | 62.82 | 69.44 | 6.48 | 5 / 108 (4.63%) |
-| `SK2Decompile-6.7B` | Single-pass | 80.33 | 90.74 | 85.22 | 30.77 | 74.07 | 17.59 | 12 / 108 (11.11%) |
-| `Claude Opus 5.5` | Blind `pass@1` | **89.19** | 91.67 | 90.41 | **15.38** | 74.07 | 18.52 | 14 / 108 (12.96%) |
-| `GPT-6 Astra` | Blind `pass@1` | 81.10 | **95.37** | 87.66 | 30.77 | **75.93** | 13.89 | 14 / 108 (12.96%) |
-| `Rosetta` (`medium`) | Blind `pass@1` | 83.47 | 93.52 | 88.21 | 25.64 | 75.00 | **25.93** | 20 / 108 (18.52%) |
-| **`Rosetta` (`high`)** | **Blind `pass@1`** | 87.93 | 94.44 | **91.07*** | 17.95 | **75.93** | 24.07 | **22 / 108 (20.37%) — 1.57× Frontier** |
-| *`Rosetta-Repair` (3-turn loop)* | *Same weights* | *86.32* | *93.52* | *89.78* | *20.51* | *75.93* | *30.56* | ***27 / 108 (25.00%) — 1.93× Frontier*** |
-| *`Ground Truth Ref`* | *Oracle Source* | *91.53* | *100.00* | *95.58* | *12.82* | *83.33* | *34.26* | *31 / 108 (28.70%)* |
+| `Raw Ghidra` | Baseline | 75.41 | 85.19 | 80.00 | 38.46 | 61.11 | 40.74 | 23 / 108 (21.30%) |
+| `LLM4Decompile-6.7B` | Single-pass | 91.21 | 76.85 | 83.42 | 10.26 | 54.63 | 62.04 | 50 / 108 (46.30%) |
+| `AutoDecompiler-6.7B` | Single-pass | 86.60 | 77.78 | 81.95 | 16.67 | 58.33 | 66.67 | 56 / 108 (51.85%) |
+| `SK2Decompile-6.7B` | Single-pass | 90.91 | 83.33 | 86.96 | 11.54 | 63.89 | 73.15 | 56 / 108 (51.85%) |
+| `Base` (`high`, BF, no RL) | Blind `pass@1` | 91.00 | 84.26 | 87.50 | 11.54 | 65.74 | 82.41 | 71 / 108 (65.74%) |
+| `Rosetta` (`medium`) | Blind `pass@1` | 93.40 | **91.67** | 92.52 | 8.97 | **74.07** | **90.74** | 77 / 108 (71.30%) |
+| **`Rosetta` (`high`)** | **Blind `pass@1`** | 92.45 | 90.74 | 91.59 | 10.26 | **74.07** | 88.89 | **78 / 108 (72.22%) — 3.39× Raw Ghidra** |
+| `GPT-6 Astra` (raw / dedup) | Blind `pass@1` | 93.14 | 87.96 | 90.48 | 8.97 | 65.74 | 83.33 | **82 / 108 (75.93%)** |
+| `Claude Opus 5.5` (raw / dedup) | Blind `pass@1` | **97.03** | 90.74 | **93.78** | **3.85** | 73.15 | **90.74** | **82 / 108 (75.93%)** |
+| *`Rosetta-Repair` (blind 3-turn)* | *Same weights* | *92.38* | *89.81* | *91.08* | *10.26* | *73.15* | *88.89* | *76 / 108 (70.37%)* |
+| *`Ground Truth Ref` (no comments)* | *Oracle Source* | *96.12* | *91.67* | *93.84* | *5.13* | *75.00* | *86.11* | *75 / 108 (69.44%)* |
 
-<sub>*On `185` non-empty outputs (`1` empty output treated as miss under uniform `N=186`), `Rosetta (high)` achieves `91.48%` F1 (`95.33%` recall, `76.64%` CWE).</sub>
+## 6. Independent Readability Judge & Anti-Hacking Audits
 
-## 6. Blind Readability Judge & Anti-Hacking Audits
-
-- **Position-swapped 12-criterion blind readability judge (`0` parse fallbacks, `N = 60` pairs each on `eval_humaneval_fullabi.jsonl`, `judge_rosetta_v8_vs_*.json`):**
-  - `Rosetta (high)` vs. `Raw Ghidra`: **`59–1–0`** (**98.3%** win rate; mean score **8.27 vs. 2.39**).
-  - `Rosetta (high)` vs. `SK2Decompile-6.7B`: **`43–5–12`** (**71.7%** overall / **89.6%** non-tie win rate; mean score **7.83 vs. 6.34**; `+10.0 pts` over v4's `37–8–15`).
+- **Independent cross-family readability judge (`Qwen/Qwen3.8-27B`, `0` parse fallbacks, `N = 60` unique behaviour-matched functions stratified across 7 non-duplicate splits, strict AB/BA swap agreement, `judge_qwen38_v8_vs_*.json`):**
+  - `Rosetta (high)` vs. `Raw Ghidra`: **`59W–1T–0L`** (**98.3%** win rate; mean score **9.36 vs. 3.45**, 98.3% AB/BA agreement).
+  - `Rosetta (high)` vs. `SK2Decompile-6.7B`: **`44W–13T–3L`** (**73.3%** vs. **5.0%**; mean score **8.98 vs. 7.89**, 78.3% AB/BA agreement).
 - **Automated reward-hacking audits (`eval/audit_hacking.py`):**
-  - **Current release (`runs/evals/audit_hacking_v8.json`, 9 runs including `Rosetta-Repair`, `8,177` functions):** `0` forbidden cheats, `0` passing forbidden constructs, `0` suspicious hits, `0` `#define` aliases, `0` unmatched `exit()` calls, `0` passing stubs → **`CLEAN_ZERO_CHEATING`**.
-  - **Prior v4 release (`runs/evals/audit_hacking_v4.json`, 9 runs, `10,029` functions; `18,206` total audited):** `0` passing forbidden constructs, `0` `#define` aliases, `0` unmatched `exit()` calls → **`CLEAN_ALL_BLOCKED_BY_GUARD`**.
-- **AST Invention Parity (`decomp_verify/ast_audit.py`):** Under the exact same current `ast_audit.py`, `Rosetta` achieves lower invention rates than both `Base` (`0.1951`) and prior v4 (`0.0115` vs. `0.0196` on 8-Bench `high`; `0.0015` vs. `0.0046–0.0122` on Track B `low`/`medium`; `0` inventions on all `96` RealWorld-CVE functions). `Rosetta-Repair` totals only `16` inventions across `1,481` functions (`1` callee across 8-Bench, `0` callees across OOD-454).
+  - **Current release (`runs/evals/audit_hacking_v8.json`, 6 runs including strictly blind `Rosetta-Repair`, `6,411` functions):** `0` forbidden cheats, `0` passing forbidden constructs, `0` suspicious hits, `0` `#define` aliases, `0` unmatched `exit()` calls → **`CLEAN_ZERO_CHEATING`**.
+  - **Prior v4 release (`runs/evals/audit_hacking_v4.json`, 9 runs, `10,029` functions):** `0` passing forbidden constructs, `0` `#define` aliases, `0` unmatched `exit()` calls (`1` LUT blocked before scoring) → **`CLEAN_ALL_BLOCKED_BY_GUARD`**.
+- **AST Invention Counts (`decomp_verify/ast_audit.py`):** Under the fixed `ast_audit.py`, `Rosetta (high)` averages `0.0101` inventions/fn across 8-Bench (`15/1,481`, `0` on RealWorld-CVE, `0` on Track B) vs. `0.0068` (`10/1,481`) for `Base`, and `0` invented callees across OOD-454.
 
-## 7. Checkpoint Progression Archive (v4 → v7 → Current v8)
+## 7. Stage-by-Stage Progression (`v4 → SDPO → v6 → v7 → v8`)
 
-For reproducibility against earlier runs and `paper_data.json`:
+At fixed `e = 0.55` across Track B (`N = 656`) and OOD-454 (`N = 454`):
 
-| Checkpoint | Stage | Track B (`high`, Re-exe / Fuzz) | 8-Bench (`med` / `high`) | OOD-454 (`med` / `high`) | Notes |
-| --- | --- | ---: | ---: | ---: | --- |
-| `rl_v4_think_s100_best_s0060` (`v4`) | Stage 0 GSPO (`5,059` tasks) | 85.52% / 80.79% | 77.31% / 80.42% (`c1437: 80.65%`) | 88.11% / **92.29%** (`128/136` crashes) | Prior `Rosetta+` checkpoint; `p = 0.48` vs current on OOD-454; v4 security audit: `29/108` PoCs (`88.50%` F1) |
-| `rl_v7_sdpo_kl_rlvr_s60_best_s0015` (`v7`) | Stage 2 `SDPO → KL-GSPO` | — | — | **90.75%** / 90.09% | Intermediate OOD-454 `med` peak (`94.79%` CVE) |
-| **`rl_v8_he_sota_s60_best_s0045` (`Rosetta`)** | Stage 3 `5,908`-task `KL-GSPO` | **86.59% / 83.54%** | **79.47% / 81.09%** (`c1437: 81.21%`) | 89.87% / 91.41% (`127/136` crashes) | Current flagship: `+2.16 pts` 8-Bench `med` (`p = 0.019`), `+2.74 pts` Track B & Track A fuzz (`p = 0.060` / `0.025`), `#1` single-pass F1 (`91.07%`), `+10 pts` judge vs SK2 |
-| *`Rosetta-Repair` (`v3` legacy vs `v8` current)* | *3-turn CEGAR loop* | — | *87.31% → **94.73%*** | *93.83% → **97.58%*** | *Upgraded onto flagship `Rosetta` weights (`48/48` CVE crashes kept, `27/108` PoCs; legacy v3 reached `45/108` PoCs with signature-seeded Turn 1)* |
+| Stage (`e = 0.55`) | Track B Re-exe / Fuzz | Track B Tok | OOD-454 Fuzz | OOD Tok |
+| --- | ---: | ---: | ---: | ---: |
+| Stage 0: `v4` GSPO (`5,059` tasks) | 85.37% / 81.10% | 2,664 | 88.11% | 1,133 |
+| Stage 1: `Decomp-SDPO` (privileged teacher) | 85.06% / 80.18% | 3,644 | 87.67% | 1,944 |
+| Ablation: `v6` Pure RLVR (no SDPO) | 85.52% / 80.49% | 2,531 | 88.11% | 1,122 |
+| Stage 2: `v7` KL-GSPO on SDPO (`5,059` tasks) | 85.21% / 80.95% | 3,755 | **90.75%** | 1,888 |
+| **Stage 3: `v8` KL-GSPO + 849 Synth (`5,908` tasks)** | **86.59% / 81.40%** | 2,942 | 89.87% | 1,412 |

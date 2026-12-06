@@ -1,7 +1,9 @@
-"""R2I-inspired 31-feature AST readability evaluator for decompiled C code (Eom et al., FSE).
+"""AST-Read: lightweight 8-penalty exponential readability heuristic inspired by R2I (Eom et al., FSE 2024).
 
 Implemented directly on tree-sitter-c so it reliably parses Ghidra pseudo-C, C99/C11,
 and LLM-refined C without failing on missing headers or preprocessor quirks.
+Note: unlike Eom et al.'s 31-feature survey-calibrated relative R2I model, this metric
+uses 8 deterministic AST/Ghidra-clutter penalties mapped onto [0, 100] (higher = cleaner).
 """
 
 from __future__ import annotations

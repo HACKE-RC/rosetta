@@ -3040,7 +3040,7 @@ def _check_one(it: dict[str, Any]) -> tuple[str, bool, str, int, int]:
         return bid, False, f"compile_fail:{res.compile_error[:140]}", 0, 0
     outs = res.outputs or []
     ok_outs = [o for o in outs if o.outcome == OUTCOME_OK]
-    digests = {o.digest for o in ok_outs if o.digest}
+    digests = {o.digest() for o in ok_outs if o.digest()}
     if len(ok_outs) < len(outs) * 0.9:
         return bid, False, f"asan_crash:{len(ok_outs)}/{len(outs)} ok", len(ok_outs), len(digests)
     if len(digests) < 2:

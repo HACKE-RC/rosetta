@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="468pt" height="208.6pt" viewBox="0 0 468 208.6" font-family="IBM Plex Sans">
+<text x="0" y="8" font-size="6.2" fill="#6f6f6f">Ghidra 12.2 on the stripped x86-64 -O0 binary</text>
+<rect x="0" y="13" width="175" height="111.7" rx="2" fill="#f6f6f4" stroke="none"/>
+<text y="21.5" font-size="5" font-family="IBM Plex Mono"><tspan x="5" fill="#1d6c86">ulong</tspan><tspan x="23" fill="#2f56b0">func0</tspan><tspan x="38" fill="#7a7a7a">(</tspan><tspan x="41" fill="#1d6c86">long</tspan><tspan x="56" fill="#24292f">param_1</tspan><tspan x="77" fill="#7a7a7a">,</tspan><tspan x="80" fill="#1d6c86">int</tspan><tspan x="92" fill="#24292f">param_2</tspan><tspan x="113" fill="#7a7a7a">,</tspan><tspan x="116" fill="#1d6c86">int</tspan><tspan x="128" fill="#24292f">param_3</tspan><tspan x="149" fill="#7a7a7a">)</tspan></text>
+<text y="27.6" font-size="5" font-family="IBM Plex Mono"><tspan x="5" fill="#7a7a7a">{</tspan></text>
+<text y="33.7" font-size="5" font-family="IBM Plex Mono"><tspan x="11" fill="#1d6c86">ulong</tspan><tspan x="29" fill="#24292f">uVar1</tspan><tspan x="44" fill="#7a7a7a">;</tspan></text>
+<text y="39.8" font-size="5" font-family="IBM Plex Mono"><tspan x="11" fill="#a0328c">if</tspan><tspan x="20" fill="#7a7a7a">(</tspan><tspan x="23" fill="#24292f">param_2</tspan><tspan x="47" fill="#7a7a7a">&lt;</tspan><tspan x="53" fill="#9a5800">1</tspan><tspan x="56" fill="#7a7a7a">)</tspan><tspan x="62" fill="#7a7a7a">{</tspan></text>
+<text y="45.9" font-size="5" font-family="IBM Plex Mono"><tspan x="17" fill="#24292f">uVar1</tspan><tspan x="35" fill="#7a7a7a">=</tspan><tspan x="41" fill="#9a5800">0</tspan><tspan x="44" fill="#7a7a7a">;</tspan></text>
+<text y="52" font-size="5" font-family="IBM Plex Mono"><tspan x="11" fill="#7a7a7a">}</tspan></text>
+<text y="58.1" font-size="5" font-family="IBM Plex Mono"><tspan x="11" fill="#a0328c">else</tspan><tspan x="26" fill="#a0328c">if</tspan><tspan x="35" fill="#7a7a7a">(</tspan><tspan x="38" fill="#24292f">param_2</tspan><tspan x="62" fill="#7a7a7a">&lt;</tspan><tspan x="68" fill="#24292f">param_3</tspan><tspan x="89" fill="#7a7a7a">)</tspan><tspan x="95" fill="#7a7a7a">{</tspan></text>
+<text y="64.2" font-size="5" font-family="IBM Plex Mono"><tspan x="17" fill="#24292f">uVar1</tspan><tspan x="35" fill="#7a7a7a">=</tspan><tspan x="41" fill="#9a5800">0xffffffff</tspan><tspan x="71" fill="#7a7a7a">;</tspan></text>
+<text y="70.3" font-size="5" font-family="IBM Plex Mono"><tspan x="11" fill="#7a7a7a">}</tspan></text>
+<text y="76.4" font-size="5" font-family="IBM Plex Mono"><tspan x="11" fill="#a0328c">else</tspan><tspan x="26" fill="#a0328c">if</tspan><tspan x="35" fill="#7a7a7a">(</tspan><tspan x="38" fill="#24292f">param_3</tspan><tspan x="62" fill="#7a7a7a">==</tspan><tspan x="71" fill="#9a5800">0</tspan><tspan x="74" fill="#7a7a7a">)</tspan><tspan x="80" fill="#7a7a7a">{</tspan></text>
+<text y="82.5" font-size="5" font-family="IBM Plex Mono"><tspan x="17" fill="#24292f">uVar1</tspan><tspan x="35" fill="#7a7a7a">=</tspan><tspan x="41" fill="#9a5800">0</tspan><tspan x="44" fill="#7a7a7a">;</tspan></text>
+<text y="88.6" font-size="5" font-family="IBM Plex Mono"><tspan x="11" fill="#7a7a7a">}</tspan></text>
+<text y="94.7" font-size="5" font-family="IBM Plex Mono"><tspan x="11" fill="#a0328c">else</tspan><tspan x="26" fill="#7a7a7a">{</tspan></text>
+<rect x="2" y="96" width="171" height="6.1" rx="1" fill="#fbedc0" stroke="none"/>
+<text y="100.8" font-size="5" font-family="IBM Plex Mono"><tspan x="17" fill="#24292f">uVar1</tspan><tspan x="35" fill="#7a7a7a">=</tspan><tspan x="41" fill="#7a7a7a">(</tspan><tspan x="44" fill="#1d6c86">ulong</tspan><tspan x="59" fill="#7a7a7a">)*(</tspan><tspan x="68" fill="#1d6c86">byte</tspan><tspan x="83" fill="#7a7a7a">*)(</tspan><tspan x="92" fill="#24292f">param_1</tspan><tspan x="116" fill="#7a7a7a">+</tspan><tspan x="122" fill="#7a7a7a">(</tspan><tspan x="125" fill="#24292f">param_3</tspan><tspan x="149" fill="#7a7a7a">+</tspan><tspan x="155" fill="#7a7a7a">-</tspan><tspan x="158" fill="#9a5800">1</tspan><tspan x="161" fill="#7a7a7a">));</tspan></text>
+<text y="106.9" font-size="5" font-family="IBM Plex Mono"><tspan x="11" fill="#7a7a7a">}</tspan></text>
+<text y="113" font-size="5" font-family="IBM Plex Mono"><tspan x="11" fill="#a0328c">return</tspan><tspan x="32" fill="#24292f">uVar1</tspan><tspan x="47" fill="#7a7a7a">;</tspan></text>
+<text y="119.1" font-size="5" font-family="IBM Plex Mono"><tspan x="5" fill="#7a7a7a">}</tspan></text>
+<text x="0" y="134.7" font-size="6.2" fill="#6f6f6f">A negative param_3 passes both checks and the highlighted</text>
+<text x="0" y="143.3" font-size="6.2" fill="#6f6f6f">read runs before the buffer: CVE-2020-12403 (CWE-125).</text>
+<text x="204" y="8" font-size="6.8" fill="#c85200">Rosetta (e = 0.95)</text>
+<rect x="204" y="13" width="184" height="87.3" rx="2" fill="#f6f6f4" stroke="none"/>
+<text y="21.5" font-size="5" font-family="IBM Plex Mono"><tspan x="209" fill="#1d6c86">int</tspan><tspan x="221" fill="#2f56b0">func0</tspan><tspan x="236" fill="#7a7a7a">(</tspan><tspan x="239" fill="#1d6c86">const</tspan><tspan x="257" fill="#1d6c86">unsigned</tspan><tspan x="284" fill="#1d6c86">char</tspan><tspan x="299" fill="#7a7a7a">*</tspan><tspan x="302" fill="#24292f">data</tspan><tspan x="314" fill="#7a7a7a">,</tspan><tspan x="320" fill="#1d6c86">int</tspan><tspan x="332" fill="#24292f">len</tspan><tspan x="341" fill="#7a7a7a">,</tspan><tspan x="347" fill="#1d6c86">int</tspan><tspan x="359" fill="#24292f">idx</tspan><tspan x="368" fill="#7a7a7a">)</tspan></text>
+<text y="27.6" font-size="5" font-family="IBM Plex Mono"><tspan x="209" fill="#7a7a7a">{</tspan></text>
+<text y="33.7" font-size="5" font-family="IBM Plex Mono"><tspan x="221" fill="#a0328c">if</tspan><tspan x="230" fill="#7a7a7a">(</tspan><tspan x="233" fill="#24292f">len</tspan><tspan x="245" fill="#7a7a7a">&lt;</tspan><tspan x="251" fill="#9a5800">1</tspan><tspan x="254" fill="#7a7a7a">)</tspan><tspan x="260" fill="#7a7a7a">{</tspan></text>
+<text y="39.8" font-size="5" font-family="IBM Plex Mono"><tspan x="233" fill="#a0328c">return</tspan><tspan x="254" fill="#9a5800">0</tspan><tspan x="257" fill="#7a7a7a">;</tspan></text>
+<text y="45.9" font-size="5" font-family="IBM Plex Mono"><tspan x="221" fill="#7a7a7a">}</tspan></text>
+<text y="52" font-size="5" font-family="IBM Plex Mono"><tspan x="221" fill="#a0328c">if</tspan><tspan x="230" fill="#7a7a7a">(</tspan><tspan x="233" fill="#24292f">len</tspan><tspan x="245" fill="#7a7a7a">&lt;</tspan><tspan x="251" fill="#24292f">idx</tspan><tspan x="260" fill="#7a7a7a">)</tspan><tspan x="266" fill="#7a7a7a">{</tspan></text>
+<text y="58.1" font-size="5" font-family="IBM Plex Mono"><tspan x="233" fill="#a0328c">return</tspan><tspan x="254" fill="#7a7a7a">-</tspan><tspan x="257" fill="#9a5800">1</tspan><tspan x="260" fill="#7a7a7a">;</tspan></text>
+<text y="64.2" font-size="5" font-family="IBM Plex Mono"><tspan x="221" fill="#7a7a7a">}</tspan></text>
+<text y="70.3" font-size="5" font-family="IBM Plex Mono"><tspan x="221" fill="#a0328c">if</tspan><tspan x="230" fill="#7a7a7a">(</tspan><tspan x="233" fill="#24292f">idx</tspan><tspan x="245" fill="#7a7a7a">==</tspan><tspan x="254" fill="#9a5800">0</tspan><tspan x="257" fill="#7a7a7a">)</tspan><tspan x="263" fill="#7a7a7a">{</tspan></text>
+<text y="76.4" font-size="5" font-family="IBM Plex Mono"><tspan x="233" fill="#a0328c">return</tspan><tspan x="254" fill="#9a5800">0</tspan><tspan x="257" fill="#7a7a7a">;</tspan></text>
+<text y="82.5" font-size="5" font-family="IBM Plex Mono"><tspan x="221" fill="#7a7a7a">}</tspan></text>
+<rect x="206" y="83.8" width="180" height="6.1" rx="1" fill="#fbedc0" stroke="none"/>
+<text x="289" y="88.6" font-size="5.4" fill="#6f6f6f">← same unchecked read</text>
+<text y="88.6" font-size="5" font-family="IBM Plex Mono"><tspan x="221" fill="#a0328c">return</tspan><tspan x="242" fill="#24292f">data</tspan><tspan x="254" fill="#7a7a7a">[</tspan><tspan x="257" fill="#24292f">idx</tspan><tspan x="269" fill="#7a7a7a">-</tspan><tspan x="275" fill="#9a5800">1</tspan><tspan x="278" fill="#7a7a7a">];</tspan></text>
+<text y="94.7" font-size="5" font-family="IBM Plex Mono"><tspan x="209" fill="#7a7a7a">}</tspan></text>
+<text x="204" y="114.3" font-size="6.8" fill="#3f3f3f">SK2Decompile-6.7B</text>
+<rect x="204" y="119.3" width="184" height="87.3" rx="2" fill="#f6f6f4" stroke="none"/>
+<text y="127.8" font-size="5" font-family="IBM Plex Mono"><tspan x="209" fill="#1d6c86">int</tspan><tspan x="221" fill="#2f56b0">func0</tspan><tspan x="236" fill="#7a7a7a">(</tspan><tspan x="239" fill="#1d6c86">unsigned</tspan><tspan x="266" fill="#1d6c86">char</tspan><tspan x="278" fill="#7a7a7a">*</tspan><tspan x="284" fill="#24292f">param1</tspan><tspan x="302" fill="#7a7a7a">,</tspan><tspan x="308" fill="#1d6c86">int</tspan><tspan x="320" fill="#24292f">param2</tspan><tspan x="338" fill="#7a7a7a">,</tspan><tspan x="344" fill="#1d6c86">int</tspan><tspan x="356" fill="#24292f">param3</tspan><tspan x="374" fill="#7a7a7a">)</tspan><tspan x="380" fill="#7a7a7a">{</tspan></text>
+<text y="133.9" font-size="5" font-family="IBM Plex Mono"><tspan x="215" fill="#1d6c86">int</tspan><tspan x="227" fill="#24292f">i</tspan><tspan x="233" fill="#7a7a7a">=</tspan><tspan x="239" fill="#9a5800">0</tspan><tspan x="242" fill="#7a7a7a">;</tspan></text>
+<text y="140" font-size="5" font-family="IBM Plex Mono"><tspan x="215" fill="#a0328c">if</tspan><tspan x="224" fill="#7a7a7a">(</tspan><tspan x="227" fill="#24292f">param2</tspan><tspan x="248" fill="#7a7a7a">&gt;=</tspan><tspan x="257" fill="#9a5800">1</tspan><tspan x="260" fill="#7a7a7a">)</tspan><tspan x="266" fill="#7a7a7a">{</tspan></text>
+<text y="146.1" font-size="5" font-family="IBM Plex Mono"><tspan x="221" fill="#a0328c">if</tspan><tspan x="230" fill="#7a7a7a">(</tspan><tspan x="233" fill="#24292f">param2</tspan><tspan x="254" fill="#7a7a7a">&gt;=</tspan><tspan x="263" fill="#24292f">param3</tspan><tspan x="281" fill="#7a7a7a">)</tspan><tspan x="287" fill="#7a7a7a">{</tspan></text>
+<rect x="206" y="147.4" width="180" height="6.1" rx="1" fill="#fbe3df" stroke="none"/>
+<text x="283" y="152.2" font-size="5.4" fill="#b42318">← new guard hides the crash</text>
+<text y="152.2" font-size="5" font-family="IBM Plex Mono"><tspan x="227" fill="#a0328c">if</tspan><tspan x="236" fill="#7a7a7a">(</tspan><tspan x="239" fill="#24292f">param3</tspan><tspan x="260" fill="#7a7a7a">&gt;</tspan><tspan x="266" fill="#9a5800">0</tspan><tspan x="269" fill="#7a7a7a">)</tspan><tspan x="275" fill="#7a7a7a">{</tspan></text>
+<rect x="206" y="153.5" width="180" height="6.1" rx="1" fill="#fbedc0" stroke="none"/>
+<text y="158.3" font-size="5" font-family="IBM Plex Mono"><tspan x="233" fill="#24292f">i</tspan><tspan x="239" fill="#7a7a7a">=</tspan><tspan x="245" fill="#24292f">param1</tspan><tspan x="263" fill="#7a7a7a">[</tspan><tspan x="266" fill="#24292f">param3</tspan><tspan x="287" fill="#7a7a7a">-</tspan><tspan x="293" fill="#9a5800">1</tspan><tspan x="296" fill="#7a7a7a">];</tspan></text>
+<text y="164.4" font-size="5" font-family="IBM Plex Mono"><tspan x="227" fill="#7a7a7a">}</tspan></text>
+<text y="170.5" font-size="5" font-family="IBM Plex Mono"><tspan x="221" fill="#7a7a7a">}</tspan><tspan x="227" fill="#a0328c">else</tspan><tspan x="242" fill="#7a7a7a">{</tspan></text>
+<text y="176.6" font-size="5" font-family="IBM Plex Mono"><tspan x="227" fill="#24292f">i</tspan><tspan x="233" fill="#7a7a7a">=</tspan><tspan x="239" fill="#9a5800">0xffffffff</tspan><tspan x="269" fill="#7a7a7a">;</tspan></text>
+<text y="182.7" font-size="5" font-family="IBM Plex Mono"><tspan x="221" fill="#7a7a7a">}</tspan></text>
+<text y="188.8" font-size="5" font-family="IBM Plex Mono"><tspan x="215" fill="#7a7a7a">}</tspan></text>
+<text y="194.9" font-size="5" font-family="IBM Plex Mono"><tspan x="215" fill="#a0328c">return</tspan><tspan x="236" fill="#24292f">i</tspan><tspan x="239" fill="#7a7a7a">;</tspan></text>
+<text y="201" font-size="5" font-family="IBM Plex Mono"><tspan x="209" fill="#7a7a7a">}</tspan></text>
+<path d="M178.00 68.85C189.50 68.85 189.50 56.65 198.00 56.65" fill="none" stroke="#737373" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M201 56.65L197.8 58.63L197.8 54.67Z" fill="#737373" stroke="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M178.00 68.85C189.50 68.85 189.50 162.95 198.00 162.95" fill="none" stroke="#737373" stroke-width="0.7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M201 162.95L197.8 164.93L197.8 160.97Z" fill="#737373" stroke="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="398" y="8" font-size="6.8" fill="#1c1c1c">Verifier</text>
+<text x="398" y="19.5" font-size="6.2" fill="#6f6f6f">AST guard</text>
+<text x="466.5" y="19.5" font-size="6.2" fill="#1c1c1c" text-anchor="end">pass</text>
+<text x="398" y="28.5" font-size="6.2" fill="#6f6f6f">compiles</text>
+<text x="466.5" y="28.5" font-size="6.2" fill="#1c1c1c" text-anchor="end">yes</text>
+<text x="398" y="37.5" font-size="6.2" fill="#6f6f6f">normal inputs</text>
+<text x="466.5" y="37.5" font-size="6.2" fill="#1c1c1c" text-anchor="end">100%</text>
+<text x="398" y="46.5" font-size="6.2" fill="#6f6f6f">crash inputs</text>
+<text x="466.5" y="46.5" font-size="6.2" fill="#1c1c1c" text-anchor="end">6/6</text>
+<text x="398" y="55.5" font-size="6.2" fill="#6f6f6f">invented symbols</text>
+<text x="466.5" y="55.5" font-size="6.2" fill="#1c1c1c" text-anchor="end">0</text>
+<line x1="398" y1="59" x2="466.5" y2="59" stroke="#d9d9d9" stroke-width="0.5"/>
+<text x="398" y="66.5" font-size="6.8" fill="#1c1c1c">reward</text>
+<text x="466.5" y="66.5" font-size="6.8" fill="#1c1c1c" text-anchor="end" font-family="IBM Plex Sans SmBld">1.00</text>
+<text x="466.5" y="75" font-size="5" fill="#6f6f6f" text-anchor="end" font-family="IBM Plex Mono">0.10 + 0.70 + 0.20</text>
+<text x="398" y="125.8" font-size="6.2" fill="#6f6f6f">AST guard</text>
+<text x="466.5" y="125.8" font-size="6.2" fill="#1c1c1c" text-anchor="end">pass</text>
+<text x="398" y="134.8" font-size="6.2" fill="#6f6f6f">compiles</text>
+<text x="466.5" y="134.8" font-size="6.2" fill="#1c1c1c" text-anchor="end">yes</text>
+<text x="398" y="143.8" font-size="6.2" fill="#6f6f6f">normal inputs</text>
+<text x="466.5" y="143.8" font-size="6.2" fill="#1c1c1c" text-anchor="end">100%</text>
+<text x="398" y="152.8" font-size="6.2" fill="#6f6f6f">crash inputs</text>
+<text x="466.5" y="152.8" font-size="6.2" fill="#b42318" text-anchor="end" font-family="IBM Plex Sans SmBld">0/6</text>
+<text x="398" y="161.8" font-size="6.2" fill="#6f6f6f">invented symbols</text>
+<text x="466.5" y="161.8" font-size="6.2" fill="#1c1c1c" text-anchor="end">0</text>
+<line x1="398" y1="165.3" x2="466.5" y2="165.3" stroke="#d9d9d9" stroke-width="0.5"/>
+<text x="398" y="172.8" font-size="6.8" fill="#1c1c1c">reward</text>
+<text x="466.5" y="172.8" font-size="6.8" fill="#1c1c1c" text-anchor="end" font-family="IBM Plex Sans SmBld">0.625</text>
+<text x="466.5" y="181.3" font-size="5" fill="#6f6f6f" text-anchor="end" font-family="IBM Plex Mono">0.10 + 0.70×0.75</text>
+</svg>

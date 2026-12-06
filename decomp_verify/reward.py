@@ -42,7 +42,7 @@ from decomp_verify.harness import (
     pack_input_batch,
     parse_output_batch,
 )
-from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed
+from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
 from decomp_verify.signatures import (
     FLOAT_TYPES,
     INT_LEN_TYPES,
@@ -309,7 +309,7 @@ def extract_binary_dictionary(
                     break
         _decode_bitmask(mask_val, base)
 
-    # (iv) strlen == K and indexed char-position templates (e.g. param_1[2] != '-' -> "03-11-2000")
+    # (iv) strlen == K and indexed char-position templates (e.g. param_1[2] != '-')
     strlen_vars: set[str] = set()
     for m in re.finditer(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*=\s*strlen\s*\(", g_clean):
         strlen_vars.add(m.group(1))
@@ -356,11 +356,7 @@ def extract_binary_dictionary(
         lens_to_build = target_lens if target_lens else [max(pos_chars.keys()) + 3]
         for tlen in lens_to_build[:3]:
             tlen = max(tlen, max(pos_chars.keys()) + 1)
-            if tlen == 10 and pos_chars.get(2) == "-" and pos_chars.get(5) == "-":
-                for dt in ("03-11-2000", "12-31-1999", "02-29-2020", "13-01-2000"):
-                    if dt not in templates:
-                        templates.append(dt)
-            digit_fill = list("03112000123456789012345678901234"[:tlen])
+            digit_fill = list("12345678901234567890123456789012"[:tlen])
             alpha_fill = list("abcdefghij1234567890abcdefghijkl"[:tlen])
             for pos, ch in pos_chars.items():
                 if pos < tlen:
@@ -371,7 +367,7 @@ def extract_binary_dictionary(
                     templates.append(cand_t)
     elif target_lens:
         for tlen in target_lens[:3]:
-            for filler in ("03112000123456789012345678901234", "abcdefghijklmnopqrstuvwxyz012345"):
+            for filler in ("12345678901234567890123456789012", "abcdefghijklmnopqrstuvwxyz012345"):
                 cand_t = filler[:tlen]
                 if cand_t not in templates:
                     templates.append(cand_t)
@@ -462,17 +458,17 @@ def _generate_dictionary_guided_inputs(
     for s in bdict.get("strings", []):
         _add_sp(s)
 
-    # Synthesize sentences incorporating mined chars (e.g. `{'!', '.', '?', 'I'}` for he_1022_O2)
+    # Synthesize sentences incorporating mined chars (punctuation / upper-case delimiters)
     if mined_chars:
         joined = "".join(mined_chars[:16])
         _add_sp(joined)
         punc = [c for c in mined_chars if not c.isalnum() and c != " "]
         uppers = [c for c in mined_chars if c.isupper()]
-        lead = uppers[0] if uppers else "I"
+        lead = uppers[0] if uppers else "A"
         p0 = punc[0] if len(punc) >= 1 else "."
         p1 = punc[1] if len(punc) >= 2 else (punc[0] if punc else "?")
         p2 = punc[2] if len(punc) >= 3 else (punc[0] if punc else "!")
-        _add_sp(f"{lead} am here{p0} {lead}s it{p1} {lead} go{p2}")
+        _add_sp(f"{lead} sample{p0} {lead}x{p1} {lead} end{p2}")
         _add_sp(f"{lead}{p0} {lead}{p1} {lead}{p2} a b c")
         _add_sp(f"ab{p0}cd{p1}ef{p2}12")
         if punc:
@@ -484,13 +480,13 @@ def _generate_dictionary_guided_inputs(
         for fs in ("3.14", "-0.5", "0.0", "12.5", "1,23", "100", "2.718", "-42.25"):
             _add_sp(fs)
     if "int" in phints:
-        for is_ in ("0", "1", "-42", "123", "1 2 3", "10,20,30", "03-11-2000", "2 4 6 8"):
+        for is_ in ("0", "1", "-42", "123", "1 2 3", "10,20,30", "12-34-5678", "2 4 6 8"):
             _add_sp(is_)
     if "ctype" in phints:
-        for cs in ("Hello World 123!", "I am bored. Is it? I!", "a b c d e", "ABC xyz 09"):
+        for cs in ("Hello World 123!", "Alpha. Beta? Gamma!", "a b c d e", "ABC xyz 09"):
             _add_sp(cs)
 
-    # General high-coverage string corpus (including lowercase-only for he_1100, brackets, digits, empty)
+    # General high-coverage string corpus (lowercase, mixed-case, brackets, delimiters, digits, empty)
     for gs in (
         "",
         "a",
@@ -502,7 +498,7 @@ def _generate_dictionary_guided_inputs(
         "1 2 3 4",
         "a,b,c",
         "   ",
-        "03-11-2000",
+        "12-34-5678",
         "racecar",
         "AEIOUaeiou",
         "test.txt",
@@ -511,7 +507,7 @@ def _generate_dictionary_guided_inputs(
     ):
         _add_sp(gs)
 
-    # Build int array pool (ALWAYS including duplicate-heavy `[3, 1, 3, 2, 1, 2]` to catch dedup bugs!)
+    # Build int array pool (including duplicates, sorted, reversed, signed, empty)
     int_arr_pool: list[list[int]] = [
         [3, 1, 3, 2, 1, 2],
         [],
@@ -531,7 +527,7 @@ def _generate_dictionary_guided_inputs(
         int_arr_pool.insert(2, [mined_ints[0], mined_ints[0], 0, 1, -1])
 
     float_arr_pool: list[list[float]] = [
-        [4.0, 3.8, 3.5, 2.0, 0.0],
+        [2.5, 1.0, 0.0, -1.5, 3.25],
         [],
         [0.0],
         [1.0, 2.0, 3.0],
@@ -610,10 +606,10 @@ def _generate_dictionary_guided_inputs(
                 cols = p.inner_cols or 2
                 presets = [
                     [],
-                    [["abc", "1"], ["def", "2"]],
-                    [["ABC", "1"], ["DEF", "2"]],
-                    [["abc", "1"], ["DEF", "2"]],
-                    [["a1", "v1"], ["b2", "v2"]],
+                    [["k1", "v1"], ["k2", "v2"]],
+                    [["K1", "V1"], ["K2", "V2"]],
+                    [["k1", "v1"], ["K2", "V2"]],
+                    [["a", "x"], ["b", "y"]],
                     [["hello", "world"]],
                 ]
                 if k < len(presets):
@@ -816,7 +812,7 @@ def _check_same_tu_signature(cand_code: str, sig: FuncSignature, extra_deps: str
     try:
         src_path = wdir / "sigchk.c"
         src_path.write_text(unit + checker, encoding="utf-8")
-        r = subprocess.run(
+        r = run_sandboxed_compile(
             [
                 "clang",
                 "-fsyntax-only",
@@ -826,16 +822,16 @@ def _check_same_tu_signature(cand_code: str, sig: FuncSignature, extra_deps: str
                 "-Werror=implicit-function-declaration",
                 str(src_path),
             ],
-            capture_output=True,
-            timeout=6.0,
+            wdir,
+            timeout_s=6.0,
         )
+        if r.timed_out:
+            return "same_tu_sig: timeout"
         if r.returncode != 0:
             err = r.stderr.decode("utf-8", "ignore").strip()
             first_line = next((ln for ln in err.splitlines() if "error:" in ln), err[:300])
             return f"same_tu_sig: {first_line[:320]}"
         return None
-    except subprocess.TimeoutExpired:
-        return "same_tu_sig: timeout"
     finally:
         cleanup_workdir(wdir)
 
@@ -1324,13 +1320,13 @@ def score_candidate_nosig_binary_only(
         cand_solo = "\n".join(p for p in (COMMON_C_HEADERS, task.extra_deps, cand_code) if p)
         solo_path = wdir / "cand_solo.c"
         solo_path.write_text(cand_solo, encoding="utf-8")
-        r_syn = subprocess.run(
+        r_syn = run_sandboxed_compile(
             ["clang", "-c", "-fsyntax-only", "-w", "-fwrapv", str(solo_path)],
-            capture_output=True,
-            timeout=8.0,
+            wdir,
+            timeout_s=8.0,
         )
-        if r_syn.returncode != 0:
-            err = r_syn.stderr.decode("utf-8", "ignore")[:600]
+        if r_syn.timed_out or r_syn.returncode != 0:
+            err = "compile_timeout" if r_syn.timed_out else r_syn.stderr.decode("utf-8", "ignore")[:600]
             return RewardBreakdown(
                 total_reward=0.0,
                 compiled=False,
@@ -1383,8 +1379,9 @@ def score_candidate_nosig_binary_only(
         driver_path = wdir / "driver.c"
         driver_path.write_text(driver_c, encoding="utf-8")
 
-        # Compile stripped ref.o (WITHOUT parsing ref_code's signature!)
+        # Compile stripped ref.o symmetrically with cand (same sanitizer mode so ASan/UBSan crash parity holds!)
         cross_x86 = _needs_qemu_x86_64(task.ref_target_arch)
+        use_san = (not cross_x86) and (task.ref_target_arch != "x86_64") and cfg.use_sanitizers
         ref_renamed = rename_function_in_source(task.ref_code, task.func_name, "target_fn")
         ref_unit = "\n".join(p for p in (COMMON_C_HEADERS, task.extra_deps, ref_renamed) if p)
         ref_c_path = wdir / "ref_unit.c"
@@ -1403,6 +1400,18 @@ def score_candidate_nosig_binary_only(
             cc_drv_ref = ["gcc", "-c", "-O1", "-DUSE_ALLOC_WRAP", str(driver_path), "-o", str(drv_ref_o)]
             cc_link_ref = ["gcc", str(ref_o_path), str(drv_ref_o), *ALLOC_WRAP_LINK_FLAGS, "-lm", "-o", str(ref_runner)]
             ref_run_cmd = ["/work/ref_runner"]
+        elif use_san:
+            san_flags = [
+                "-fsanitize=address,undefined",
+                "-fno-sanitize=signed-integer-overflow",
+                "-fwrapv",
+                "-fno-sanitize-recover=all",
+                "-fno-omit-frame-pointer",
+            ]
+            cc_ref_o = ["clang", "-c", "-O0", "-fno-strict-aliasing", "-w", *san_flags, str(ref_c_path), "-o", str(ref_o_path)]
+            cc_drv_ref = ["clang", "-c", "-O1", str(driver_path), "-o", str(drv_ref_o)]
+            cc_link_ref = ["clang", *san_flags, str(ref_o_path), str(drv_ref_o), "-lm", "-o", str(ref_runner)]
+            ref_run_cmd = ["/work/ref_runner"]
         else:
             cc_ref_o = ["clang", "-c", "-O1", "-fwrapv", "-fno-strict-aliasing", "-w", str(ref_c_path), "-o", str(ref_o_path)]
             cc_drv_ref = ["clang", "-c", "-O1", "-DUSE_ALLOC_WRAP", str(driver_path), "-o", str(drv_ref_o)]
@@ -1410,12 +1419,13 @@ def score_candidate_nosig_binary_only(
             ref_run_cmd = ["/work/ref_runner"]
 
         for cmd in (cc_ref_o, cc_drv_ref, cc_link_ref):
-            rr = subprocess.run(cmd, capture_output=True, timeout=8.0)
-            if rr.returncode != 0:
+            rr = run_sandboxed_compile(cmd, wdir, timeout_s=10.0)
+            if rr.timed_out or rr.returncode != 0:
+                err_txt = "timeout" if rr.timed_out else rr.stderr.decode("utf-8", "ignore")[:400]
                 return RewardBreakdown(
                     total_reward=0.0,
                     compiled=False,
-                    compile_error=f"REF_OBJ_ERROR: {rr.stderr.decode('utf-8', 'ignore')[:400]}",
+                    compile_error=f"REF_OBJ_ERROR: {err_txt}",
                     length_ratio=len_ratio,
                 )
 
@@ -1433,13 +1443,37 @@ def score_candidate_nosig_binary_only(
             else:
                 ref_outs = parsed_ref
 
-        # ABI mismatch check: if calling stripped ref.o with cand_sig crashed on >75% of blind inputs!
+        # Tier 2b: Compile & execute candidate under cand_sig on the SAME blind probe inputs (symmetric sanitizer!)
+        cand_res = compile_and_run_single(
+            cand_code,
+            cand_sig,
+            all_inputs,
+            extra_deps=task.extra_deps,
+            sanitizers=use_san,
+            opt_level="O0",
+            target_arch="native",
+        )
+        if not cand_res.compiled or cand_res.outputs is None:
+            return RewardBreakdown(
+                total_reward=0.0,
+                compiled=False,
+                compile_error=cand_res.compile_error,
+                length_ratio=len_ratio,
+                compile_ms=cand_res.compile_ms,
+                counterexample_desc=_format_compile_failure_desc(cand_code, cand_res.compile_error),
+            )
+
+        # ABI mismatch check: if calling stripped ref.o with cand_sig crashed on >75% of blind inputs
+        # while the candidate itself did NOT mirror those crashes (e.g. wrong pointer vs scalar signature)!
+        # If cand ALSO crashes symmetrically on the same inputs (true OOB/crash-parity function), score normally.
         n_total = len(ref_outs)
         n_ref_crash = sum(1 for o in ref_outs if o.outcome == OUTCOME_CRASH)
-        if n_total > 0 and (n_ref_crash / n_total) > 0.75:
+        n_cand_crash = sum(1 for o in cand_res.outputs if o.outcome == OUTCOME_CRASH)
+        if n_total > 0 and (n_ref_crash / n_total) > 0.75 and n_cand_crash < max(1, int(0.5 * n_ref_crash)):
             abi_msg = (
                 f"ABI Mismatch: calling the stripped binary with your inferred signature "
-                f"'{cand_sig.c_prototype(cand_sig.name)}' crashed (SIGSEGV/fault) on {n_ref_crash}/{n_total} inputs; "
+                f"'{cand_sig.c_prototype(cand_sig.name)}' crashed (SIGSEGV/fault) on {n_ref_crash}/{n_total} inputs "
+                f"while your candidate crashed on only {n_cand_crash}/{n_total}; "
                 f"verify pointer vs scalar types and parameter order."
             )
             if trunc:
@@ -1454,26 +1488,6 @@ def score_candidate_nosig_binary_only(
                 length_ratio=len_ratio,
                 compile_ms=(time.perf_counter() - t0) * 1000.0,
                 counterexample_desc=abi_msg,
-            )
-
-        # Tier 2b: Compile & execute candidate under cand_sig on the SAME blind probe inputs
-        cand_res = compile_and_run_single(
-            cand_code,
-            cand_sig,
-            all_inputs,
-            extra_deps=task.extra_deps,
-            sanitizers=cfg.use_sanitizers,
-            opt_level="O0",
-            target_arch="native",
-        )
-        if not cand_res.compiled or cand_res.outputs is None:
-            return RewardBreakdown(
-                total_reward=0.0,
-                compiled=False,
-                compile_error=cand_res.compile_error,
-                length_ratio=len_ratio,
-                compile_ms=cand_res.compile_ms,
-                counterexample_desc=_format_compile_failure_desc(cand_code, cand_res.compile_error),
             )
 
         return _compute_breakdown_from_outputs(

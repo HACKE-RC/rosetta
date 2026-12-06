@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="468pt" height="177.5pt" viewBox="0 0 468 177.5" font-family="IBM Plex Sans">
+<line x1="127.4" y1="15" x2="127.4" y2="155.5" stroke="#bdbdbd" stroke-width="0.6"/>
+<text x="127.4" y="163.5" font-size="6.2" fill="#6f6f6f" text-anchor="middle">0</text>
+<line x1="184.18" y1="15" x2="184.18" y2="155.5" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="184.18" y="163.5" font-size="6.2" fill="#6f6f6f" text-anchor="middle">20</text>
+<line x1="240.96" y1="15" x2="240.96" y2="155.5" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="240.96" y="163.5" font-size="6.2" fill="#6f6f6f" text-anchor="middle">40</text>
+<line x1="297.73" y1="15" x2="297.73" y2="155.5" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="297.73" y="163.5" font-size="6.2" fill="#6f6f6f" text-anchor="middle">60</text>
+<line x1="354.51" y1="15" x2="354.51" y2="155.5" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="354.51" y="163.5" font-size="6.2" fill="#6f6f6f" text-anchor="middle">80</text>
+<line x1="411.29" y1="15" x2="411.29" y2="155.5" stroke="#ebebeb" stroke-width="0.5"/>
+<text x="411.29" y="163.5" font-size="6.2" fill="#6f6f6f" text-anchor="middle">100</text>
+<text x="340.32" y="12" font-size="6.2" fill="#6f6f6f" text-anchor="middle">Ground truth (75)</text>
+<text x="466" y="12" font-size="6.2" fill="#6f6f6f" text-anchor="end">F1</text>
+<text x="121.4" y="26.38" font-size="6.8" fill="#3a3a3a" text-anchor="end">Raw Ghidra</text>
+<rect x="127.4" y="20.5" width="65.29" height="7" rx="1" fill="#d6d6d6" stroke="none"/>
+<text x="196.2" y="26.17" font-size="6.2" fill="#6f6f6f">23 / 108</text>
+<text x="466" y="26.17" font-size="6.2" fill="#6f6f6f" text-anchor="end">80.0%</text>
+<text x="121.4" y="38.38" font-size="6.8" fill="#3a3a3a" text-anchor="end">LLM4Decompile-6.7B</text>
+<rect x="127.4" y="32.5" width="141.94" height="7" rx="1" fill="#a8a8a8" stroke="none"/>
+<text x="272.85" y="38.17" font-size="6.2" fill="#6f6f6f">50 / 108</text>
+<text x="466" y="38.17" font-size="6.2" fill="#6f6f6f" text-anchor="end">83.4%</text>
+<text x="121.4" y="50.38" font-size="6.8" fill="#3a3a3a" text-anchor="end">AutoDecompiler-6.7B</text>
+<rect x="127.4" y="44.5" width="158.98" height="7" rx="1" fill="#a8a8a8" stroke="none"/>
+<text x="289.88" y="50.17" font-size="6.2" fill="#6f6f6f">56 / 108</text>
+<text x="466" y="50.17" font-size="6.2" fill="#6f6f6f" text-anchor="end">82.0%</text>
+<text x="121.4" y="62.38" font-size="6.8" fill="#3a3a3a" text-anchor="end">SK2Decompile-6.7B</text>
+<rect x="127.4" y="56.5" width="158.98" height="7" rx="1" fill="#a8a8a8" stroke="none"/>
+<text x="289.88" y="62.17" font-size="6.2" fill="#6f6f6f">56 / 108</text>
+<text x="466" y="62.17" font-size="6.2" fill="#6f6f6f" text-anchor="end">87.0%</text>
+<text x="121.4" y="74.38" font-size="6.8" fill="#3a3a3a" text-anchor="end">Base (e = 0.95, no RL)</text>
+<rect x="127.4" y="68.5" width="201.56" height="7" rx="1" fill="#737373" stroke="none"/>
+<text x="332.46" y="74.17" font-size="6.2" fill="#6f6f6f">71 / 108</text>
+<line x1="340.32" y1="15" x2="340.32" y2="67.5" stroke="#3f3f3f" stroke-width="0.6" stroke-dasharray="2 1.6"/>
+<text x="466" y="74.17" font-size="6.2" fill="#6f6f6f" text-anchor="end">87.5%</text>
+<text x="121.4" y="86.38" font-size="6.8" fill="#1c1c1c" text-anchor="end">Rosetta (e = 0.55)</text>
+<rect x="127.4" y="80.5" width="218.59" height="7" rx="1" fill="#c85200" stroke="none"/>
+<text x="349.49" y="86.17" font-size="6.2" fill="#c85200">77 / 108</text>
+<text x="466" y="86.17" font-size="6.2" fill="#6f6f6f" text-anchor="end">92.5%</text>
+<text x="121.4" y="98.38" font-size="6.8" fill="#1c1c1c" text-anchor="end" font-family="IBM Plex Sans SmBld">Rosetta (e = 0.95)</text>
+<rect x="127.4" y="92.5" width="221.43" height="7" rx="1" fill="#c85200" stroke="none"/>
+<text x="352.33" y="98.17" font-size="6.2" fill="#c85200" font-family="IBM Plex Sans SmBld">78 / 108</text>
+<text x="466" y="98.17" font-size="6.2" fill="#6f6f6f" text-anchor="end">91.6%</text>
+<text x="121.4" y="110.38" font-size="6.8" fill="#3a3a3a" text-anchor="end">GPT-6 Astra (thinking: medium)</text>
+<rect x="127.4" y="104.5" width="232.79" height="7" rx="1" fill="#3f3f3f" stroke="none"/>
+<text x="363.69" y="110.17" font-size="6.2" fill="#6f6f6f">82 / 108</text>
+<text x="466" y="110.17" font-size="6.2" fill="#6f6f6f" text-anchor="end">90.5%</text>
+<text x="121.4" y="122.38" font-size="6.8" fill="#3a3a3a" text-anchor="end">Claude Opus 5.5 (thinking: medium)</text>
+<rect x="127.4" y="116.5" width="232.79" height="7" rx="1" fill="#3f3f3f" stroke="none"/>
+<text x="363.69" y="122.17" font-size="6.2" fill="#6f6f6f">82 / 108</text>
+<text x="466" y="122.17" font-size="6.2" fill="#6f6f6f" text-anchor="end">93.8%</text>
+<text x="121.4" y="139.88" font-size="6.8" fill="#3a3a3a" text-anchor="end">Ground-truth source C (no comments)</text>
+<rect x="127.4" y="134" width="212.92" height="7" rx="1" fill="#ffffff" stroke="#737373" stroke-width="0.6" stroke-dasharray="2 1.4"/>
+<text x="343.82" y="139.67" font-size="6.2" fill="#6f6f6f">75 / 108</text>
+<text x="466" y="139.67" font-size="6.2" fill="#6f6f6f" text-anchor="end">93.8%</text>
+<text x="121.4" y="151.88" font-size="6.8" fill="#1c1c1c" text-anchor="end">Rosetta-Repair (blind 3-turn)</text>
+<rect x="127.4" y="146" width="215.75" height="7" rx="1" fill="#005a96" stroke="none"/>
+<text x="346.66" y="151.67" font-size="6.2" fill="#005a96">76 / 108</text>
+<text x="466" y="151.67" font-size="6.2" fill="#6f6f6f" text-anchor="end">91.1%</text>
+<line x1="340.32" y1="76.5" x2="340.32" y2="155.5" stroke="#3f3f3f" stroke-width="0.6" stroke-dasharray="2 1.6"/>
+<text x="280.7" y="173.5" font-size="6.8" fill="#3a3a3a" text-anchor="middle">Symbolized func0 ASan-verified PoCs (out of 108, Qwen3.8-27B auditor)</text>
+</svg>

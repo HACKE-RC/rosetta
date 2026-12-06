@@ -59,7 +59,7 @@ def _fuzz_one_base(it: dict[str, Any], fuzz_s: int = 1) -> dict[str, Any] | None
     if not res.compiled or not res.outputs:
         return None
     ok_outs = [o for o in res.outputs if o.outcome == OUTCOME_OK]
-    digests = {o.digest for o in ok_outs if o.digest}
+    digests = {o.digest() for o in ok_outs if o.digest()}
     if len(ok_outs) < int(len(res.outputs) * 0.9) or len(digests) < 2:
         return None
 

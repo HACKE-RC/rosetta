@@ -859,6 +859,8 @@ def main() -> None:
         print(f"[{args.run_name}] Step 0 dev: {json.dumps(dev_m0)}")
         with metrics_path.open("a", encoding="utf-8") as mf:
             mf.write(json.dumps({"step": 0, **dev_m0}) + "\n")
+        # Anchor best_dev_score to Step 0 so monotonically degrading runs never overwrite initial weights as "best"
+        best_dev_score = float(dev_m0.get("dev/combined_reward", dev_m0.get("dev/reward", -1.0)))
 
         def _is_hard_task(item: tuple[dict[str, Any], TaskSpec]) -> bool:
             r, ts = item

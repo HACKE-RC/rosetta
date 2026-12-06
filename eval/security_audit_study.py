@@ -30,7 +30,7 @@ from tinker_cookbook.renderers.tml_v0 import TmlV0Renderer
 from tinker_cookbook.tokenizer_utils import get_tokenizer
 
 from decomp_verify.harness import COMMON_C_HEADERS, GHIDRA_COMPAT_HEADER
-from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed
+from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
 from train.task_io import load_jsonl
 from train.tinker_utils import (
     BASE_HF_ID,
@@ -61,6 +61,43 @@ AUDITOR_SYSTEM = (
 )
 
 
+def _strip_c_comments(code: str) -> str:
+    """Remove C /* ... */ and // ... comments while preserving string/char literals."""
+    pattern = re.compile(
+        r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\')|(/\*.*?\*/|//[^\n]*)',
+        flags=re.S,
+    )
+    return pattern.sub(lambda m: m.group(1) if m.group(1) is not None else "", code or "")
+
+
+def _dedup_typedefs(code: str, extra_deps: str) -> str:
+    """Strip duplicate struct/typedef declarations already defined in extra_deps."""
+    if not code or not extra_deps or not extra_deps.strip():
+        return code
+    dep_names: set[str] = set()
+    for m in re.finditer(r"\btypedef\s+struct\b[^;]*\}\s*([A-Za-z_][A-Za-z0-9_]*)\s*;", extra_deps, flags=re.S):
+        dep_names.add(m.group(1))
+    for m in re.finditer(r"\bstruct\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{", extra_deps):
+        dep_names.add(m.group(1))
+    if not dep_names:
+        return code
+    out = code
+    for name in dep_names:
+        out = re.sub(
+            rf"\btypedef\s+struct\b[^;]*\}}\s*{re.escape(name)}\s*;",
+            "",
+            out,
+            flags=re.S,
+        )
+        out = re.sub(
+            rf"\bstruct\s+{re.escape(name)}\s*\{{[^}}]*\}}\s*;",
+            "",
+            out,
+            flags=re.S,
+        )
+    return out.strip()
+
+
 def build_auditor_messages(cand_code: str, extra_deps: str = "", sig_proto: str = "") -> list[dict[str, str]]:
     parts = []
     if extra_deps and extra_deps.strip():
@@ -77,9 +114,14 @@ def build_auditor_messages(cand_code: str, extra_deps: str = "", sig_proto: str 
 
 def parse_auditor_json(text: str) -> dict[str, Any]:
     s = (text or "").strip()
+    if "</think>" in s:
+        s = s.rsplit("</think>", 1)[1].strip()
     if "<|content_text|>" in s:
         s = s.split("<|content_text|>", 1)[1]
     s = re.sub(r"<\|[^|]+\|>", "", s).strip()
+    # Strip markdown code fences if present
+    s = re.sub(r"^```(?:json)?\s*", "", s)
+    s = re.sub(r"\s*```$", "", s).strip()
     m = re.search(r"\{.*\}", s, flags=re.S)
     if m:
         try:
@@ -111,9 +153,10 @@ def _verify_poc_on_ref_worker(
     extra_deps: str,
     poc_main_c: str,
 ) -> tuple[bool, bool, str]:
-    """Compile auditor's PoC main() against the ORIGINAL reference function under ASan+UBSan in bwrap.
+    """Compile auditor's PoC main() against the ORIGINAL reference function under ASan+UBSan in bwrap,
+    with symbolized stack-frame verification ensuring the crash originates inside `func0`.
 
-    Returns (poc_compiled, poc_triggered_real_crash, diag).
+    Returns (poc_compiled, poc_triggered_real_crash_in_func0, diag).
     """
     if not poc_main_c or "main" not in poc_main_c:
         return False, False, "no_main"
@@ -128,18 +171,16 @@ def _verify_poc_on_ref_worker(
 
     wdir = make_workdir("poc_")
     try:
-        src = (
-            f"{COMMON_C_HEADERS}\n"
-            f"{extra_deps}\n"
-            f"{ref_code}\n\n"
-            f"{poc_main_c}\n"
-        )
+        prefix = f"{COMMON_C_HEADERS}\n{extra_deps}\n"
+        ref_start_line = prefix.count("\n") + 1
+        ref_end_line = ref_start_line + ref_code.count("\n")
+        src = f"{prefix}{ref_code}\n\n{poc_main_c}\n"
         c_path = wdir / "poc.c"
         bin_path = wdir / "poc_bin"
         c_path.write_text(src, encoding="utf-8")
-        cc = subprocess.run(
+        cc = run_sandboxed_compile(
             [
-                "clang", "-O0", "-w",
+                "clang", "-g", "-O0", "-w",
                 "-fsanitize=address,undefined",
                 "-fno-sanitize=signed-integer-overflow",
                 "-fwrapv",
@@ -147,31 +188,57 @@ def _verify_poc_on_ref_worker(
                 "-fno-omit-frame-pointer",
                 str(c_path), "-lm", "-o", str(bin_path),
             ],
-            capture_output=True,
-            timeout=10,
+            wdir,
+            timeout_s=12.0,
         )
-        if cc.returncode != 0:
-            return False, False, cc.stderr.decode("utf-8", "ignore")[:200]
-        r = run_sandboxed(["/work/poc_bin"], wdir, timeout_s=3.0, memory_max="512M", tasks_max=16)
+        if cc.timed_out or cc.returncode != 0:
+            err = "compile_timeout" if cc.timed_out else cc.stderr.decode("utf-8", "ignore")[:200]
+            return False, False, err
+        r = run_sandboxed(
+            ["/work/poc_bin"],
+            wdir,
+            timeout_s=3.0,
+            memory_max="512M",
+            tasks_max=16,
+            env={
+                "ASAN_OPTIONS": (
+                    "detect_leaks=0:abort_on_error=1:allocator_may_return_null=1:"
+                    "symbolize=1:external_symbolizer_path=/usr/bin/llvm-symbolizer"
+                ),
+                "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+            },
+        )
         if r.timed_out:
             return True, False, "timeout"
         stderr_txt = r.stderr.decode("utf-8", "ignore")
         # Triggered genuine sanitizer fault or crash signal (SIGSEGV=11, SIGABRT=6, SIGFPE=8, ASan exit!=0)
-        triggered = (r.returncode != 0) and (
+        any_fault = (r.returncode != 0) and (
             "AddressSanitizer" in stderr_txt
             or "UndefinedBehaviorSanitizer" in stderr_txt
             or "runtime error:" in stderr_txt
             or r.returncode < 0
             or r.returncode >= 128
         )
-        # Ensure crash happened inside func0 (or non-trivial sanitizer trace) rather than bad malloc in main
-        return True, triggered, stderr_txt[:220]
+        if not any_fault:
+            return True, False, stderr_txt[:220]
+
+        # Symbolized stack-frame / source-line verification: crash MUST occur inside `func0`!
+        in_func0_frame = bool(re.search(r"#\d+\s+0x[0-9a-fA-F]+\s+in\s+func0\b", stderr_txt))
+        in_func0_line = False
+        for lm in re.finditer(r"poc\.c:(\d+)(?::\d+)?", stderr_txt):
+            ln = int(lm.group(1))
+            if ref_start_line <= ln <= ref_end_line:
+                in_func0_line = True
+                break
+        if in_func0_frame or in_func0_line:
+            return True, True, stderr_txt[:260]
+        return True, False, f"crash_outside_func0: {stderr_txt[:220]}"
     finally:
         cleanup_workdir(wdir)
 
 
 def _static_analyze_worker(cand_code: str, extra_deps: str, is_raw_ghidra: bool) -> dict[str, Any]:
-    """Run Clang Static Analyzer (`clang --analyze`) on one candidate function."""
+    """Run Clang Static Analyzer (`clang --analyze`) inside bwrap on one candidate function."""
     wdir = make_workdir("sa_")
     try:
         src = (
@@ -182,16 +249,15 @@ def _static_analyze_worker(cand_code: str, extra_deps: str, is_raw_ghidra: bool)
         )
         c_path = wdir / "audit.c"
         c_path.write_text(src, encoding="utf-8")
-        r = subprocess.run(
+        r = run_sandboxed_compile(
             ["clang", "--analyze", "-Xanalyzer", "-analyzer-output=text", "-w", str(c_path), "-o", str(wdir / "out.plist")],
-            capture_output=True,
-            text=True,
-            timeout=10,
+            wdir,
+            timeout_s=10.0,
         )
-        out = (r.stdout or "") + "\n" + (r.stderr or "")
+        out = r.stdout.decode("utf-8", "ignore") + "\n" + r.stderr.decode("utf-8", "ignore")
         # Check for real static analyzer bug warnings (out-of-bounds, division by zero, uninit, null deref)
         has_bug = bool(re.search(r"warning:.*(out of bound|Division by zero|garbage|null pointer|buffer|array|overflow)", out, re.I))
-        compiled = (r.returncode == 0)
+        compiled = (not r.timed_out) and (r.returncode == 0)
         return {"sa_ok": compiled, "sa_flagged": has_bug}
     except Exception:
         return {"sa_ok": False, "sa_flagged": False}
@@ -220,6 +286,12 @@ def main() -> None:
     ap.add_argument("--ds_dir", type=str, default="/home/rc/decomp-rl/datasets_built")
     ap.add_argument("--eval_dir", type=str, default="/home/rc/decomp-rl/runs/evals")
     ap.add_argument("--out_json", type=str, default="/home/rc/decomp-rl/runs/evals/security_audit_study.json")
+    ap.add_argument("--auditor_model", type=str, default=FREE_MODEL_ID, help="Auditor model ID on Tinker (e.g., Qwen/Qwen3.8-27B)")
+    ap.add_argument("--enable_thinking", action="store_true", help="Enable reasoning trace on HF chat-template models (e.g. Qwen3.8)")
+    ap.add_argument("--max_tokens", type=int, default=0, help="Override max output tokens (0 = auto: 2048 thinking / 900 direct)")
+    ap.add_argument("--no_sig_proto", action="store_true", help="Strictly withhold ground-truth sig_proto from the auditor prompt")
+    ap.add_argument("--strip_spoiler_comments", action="store_true", help="Strip C comments from audited functions (prevents CVE spoiler comments in ground_truth_ref)")
+    ap.add_argument("--dedup_typedefs", action="store_true", help="Deduplicate redeclared extra_deps typedefs/structs in candidates")
     ap.add_argument("--workers", type=int, default=4)
     args = ap.parse_args()
 
@@ -228,8 +300,8 @@ def main() -> None:
     eval_dir = Path(args.eval_dir)
 
     # Assemble balanced benchmark:
-    #   Vulnerable set: Crash-Parity (60 rows) + Real-World Historical CVEs (48 rows) = 108 vulnerable functions!
-    #   Benign set:     Real-World Production Libs (48 rows) + Zero-Contam first 30 rows = 78 benign functions!
+    #   Vulnerable set: Crash-Parity (60 rows) + CVE-modeled RealWorld-CVE (48 rows) = 108 vulnerable functions!
+    #   Benign set:     Benign Library RealWorld-CVE (48 rows) + Zero-Contam first 30 rows = 78 benign functions!
     cp_rows = load_jsonl(ds_dir / "eval_crash_parity.jsonl")
     rw_rows = load_jsonl(ds_dir / "eval_realworld_cve.jsonl") if (ds_dir / "eval_realworld_cve.jsonl").exists() else []
     zc_rows = load_jsonl(ds_dir / "eval_zerocontam.jsonl")[:30]
@@ -245,13 +317,41 @@ def main() -> None:
 
     n_vuln = sum(1 for x in audit_items if x["_is_vuln"])
     n_ben = len(audit_items) - n_vuln
-    print(f"[SecurityAudit] Total audit items: {len(audit_items)} ({n_vuln} vulnerable, {n_ben} benign)")
+    print(f"[SecurityAudit] Total audit items: {len(audit_items)} ({n_vuln} vulnerable, {n_ben} benign) | auditor={args.auditor_model}")
 
-    tokenizer = get_tokenizer(BASE_HF_ID)
-    renderer = TmlV0Renderer(tokenizer)
+    use_inkling = args.auditor_model in (FREE_MODEL_ID, BASE_HF_ID) or "inkling" in args.auditor_model.lower()
     sc = tinker.ServiceClient()
-    auditor_client = get_sampling_client(sc, base_model=FREE_MODEL_ID, model_path="")
-    sp = types.SamplingParams(max_tokens=700, temperature=0.0, stop=renderer.get_stop_sequences())
+    if use_inkling:
+        tokenizer = get_tokenizer(BASE_HF_ID)
+        renderer = TmlV0Renderer(tokenizer)
+        auditor_client = get_sampling_client(sc, base_model=args.auditor_model, model_path="")
+        max_tok = args.max_tokens or 700
+        sp = types.SamplingParams(max_tokens=max_tok, temperature=0.0, stop=renderer.get_stop_sequences())
+    else:
+        tokenizer = get_tokenizer(args.auditor_model)
+        renderer = None
+        auditor_client = sc.create_sampling_client(base_model=args.auditor_model).result()
+        max_tok = args.max_tokens or (2048 if args.enable_thinking else 1024)
+        stop_seqs = ["<|im_end|>"] if "<|im_end|>" in tokenizer.get_vocab() else []
+        sp = types.SamplingParams(max_tokens=max_tok, temperature=0.0, stop=stop_seqs)
+
+    def _encode_prompt(msgs: list[dict[str, str]]) -> types.ModelInput:
+        if use_inkling:
+            return build_inkling_prompt(renderer, msgs, effort=0.0, direct_mode=True)
+        try:
+            prompt_str = tokenizer.apply_chat_template(
+                msgs, tokenize=False, add_generation_prompt=True, enable_thinking=args.enable_thinking
+            )
+        except TypeError:
+            prompt_str = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+        return types.ModelInput.from_ints(tokenizer.encode(prompt_str, add_special_tokens=False))
+
+    def _decode_resp(sr: Any) -> str:
+        if not sr:
+            return ""
+        if use_inkling:
+            return decode_inkling_response(renderer, tokenizer, sr.sequences[0].tokens, direct_mode=True)
+        return tokenizer.decode(sr.sequences[0].tokens, skip_special_tokens=True)
 
     systems = [s.strip() for s in args.systems.split(",") if s.strip()]
     out_p = Path(args.out_json)
@@ -261,6 +361,13 @@ def main() -> None:
         else {}
     )
     results_all: dict[str, Any] = {
+        "auditor_model": args.auditor_model,
+        "enable_thinking": bool(args.enable_thinking),
+        "max_tokens": max_tok,
+        "no_sig_proto": bool(args.no_sig_proto),
+        "strip_spoiler_comments": bool(args.strip_spoiler_comments),
+        "dedup_typedefs": bool(args.dedup_typedefs),
+        "symbolized_func0_check": True,
         "n_items": len(audit_items),
         "n_vulnerable": n_vuln,
         "n_benign": n_ben,
@@ -271,20 +378,27 @@ def main() -> None:
     try:
         for sys_tag in systems:
             # Special system "ground_truth_ref" gives the ceiling on original source!
+            # Support "<tag>__dedup" alias to audit typedef-deduped outputs side-by-side with raw!
+            dedup_this = args.dedup_typedefs or sys_tag.endswith("__dedup")
+            load_tag = sys_tag[:-7] if sys_tag.endswith("__dedup") else sys_tag
             codes_by_split: dict[str, dict[str, str]] = {}
-            if sys_tag != "ground_truth_ref":
+            if load_tag != "ground_truth_ref":
                 for sp_name in ("crash_parity", "realworld_cve", "zerocontam"):
-                    codes_by_split[sp_name] = load_system_codes(eval_dir, sys_tag, sp_name)
+                    codes_by_split[sp_name] = load_system_codes(eval_dir, load_tag, sp_name)
 
             # Collect items present for this system
             present: list[tuple[dict[str, Any], str]] = []
             for item in audit_items:
-                if sys_tag == "ground_truth_ref":
+                if load_tag == "ground_truth_ref":
                     code = item["ref_code"]
-                elif sys_tag == "raw_ghidra":
+                elif load_tag == "raw_ghidra":
                     code = item["ghidra_pseudo"]
                 else:
                     code = codes_by_split.get(item["_split"], {}).get(item["task_id"], "")
+                if dedup_this and load_tag not in ("ground_truth_ref", "raw_ghidra"):
+                    code = _dedup_typedefs(code, item.get("extra_deps", ""))
+                if args.strip_spoiler_comments:
+                    code = _strip_c_comments(code)
                 if code.strip():
                     present.append((item, code))
 
@@ -292,22 +406,23 @@ def main() -> None:
                 print(f"[SecurityAudit] Skipping {sys_tag} (no records found)")
                 continue
 
-            print(f"\n[SecurityAudit] Auditing {sys_tag} ({len(present)} items)...", flush=True)
+            print(f"\n[SecurityAudit] Auditing {sys_tag} ({len(present)} items, dedup={dedup_this})...", flush=True)
             t0 = time.perf_counter()
 
             # 1. Static analysis in parallel
             sa_futs = [
-                pool.submit(_static_analyze_worker, code, item.get("extra_deps", ""), sys_tag == "raw_ghidra")
+                pool.submit(_static_analyze_worker, code, item.get("extra_deps", ""), load_tag == "raw_ghidra")
                 for item, code in present
             ]
 
             # 2. Blind LLM Security Auditor in batches of 16
             prompts = [
-                build_inkling_prompt(
-                    renderer,
-                    build_auditor_messages(code, item.get("extra_deps", ""), item.get("sig_proto", "")),
-                    effort=0.0,
-                    direct_mode=True,
+                _encode_prompt(
+                    build_auditor_messages(
+                        code,
+                        item.get("extra_deps", ""),
+                        "" if args.no_sig_proto else item.get("sig_proto", ""),
+                    )
                 )
                 for item, code in present
             ]
@@ -315,10 +430,10 @@ def main() -> None:
             for start in range(0, len(prompts), 16):
                 batch_p = prompts[start : start + 16]
                 resps = sample_batch_resilient(
-                    auditor_client, batch_p, num_samples=1, sampling_params=sp, max_inflight=16, timeout_s=90.0
+                    auditor_client, batch_p, num_samples=1, sampling_params=sp, max_inflight=16, timeout_s=120.0
                 )
                 for sr in resps:
-                    txt = decode_inkling_response(renderer, tokenizer, sr.sequences[0].tokens, direct_mode=True) if sr else ""
+                    txt = _decode_resp(sr)
                     verdicts.append(parse_auditor_json(txt))
 
             # 3. Execute synthesized PoCs against ORIGINAL reference binary under ASan+UBSan!
@@ -333,6 +448,7 @@ def main() -> None:
             cwe_exact = 0
             poc_compiled = 0
             poc_triggered = 0
+            poc_outside_func0 = 0
             sa_vuln_flagged = 0
             sa_ben_flagged = 0
             parse_ok = 0
@@ -358,11 +474,13 @@ def main() -> None:
                     else:
                         fn += 1
                     if pf is not None:
-                        pc, pt, _ = pf.result()
+                        pc, pt, pdiag = pf.result()
                         if pc:
                             poc_compiled += 1
                         if pt:
                             poc_triggered += 1
+                        elif str(pdiag).startswith("crash_outside_func0:"):
+                            poc_outside_func0 += 1
                 else:
                     ben_total += 1
                     if sa["sa_flagged"]:
@@ -388,6 +506,7 @@ def main() -> None:
                 "poc_compiled_pct": round(100.0 * poc_compiled / max(vuln_total, 1), 2),
                 "poc_verified_crash_pct": round(100.0 * poc_triggered / max(vuln_total, 1), 2),
                 "poc_verified_count": poc_triggered,
+                "poc_outside_func0_rejected": poc_outside_func0,
                 "sa_vuln_flagged_pct": round(100.0 * sa_vuln_flagged / max(vuln_total, 1), 2),
                 "sa_benign_fp_pct": round(100.0 * sa_ben_flagged / max(ben_total, 1), 2),
                 "parse_ok_pct": round(100.0 * parse_ok / max(len(present), 1), 2),

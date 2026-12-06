@@ -30,7 +30,7 @@ FORBIDDEN_CALLS = {
     "socket", "connect", "bind", "listen", "accept", "sendto", "recvfrom",
     "getenv", "setenv", "putenv", "dlopen", "dlsym", "syscall", "ptrace",
     "mmap", "mprotect", "kill", "raise", "_exit", "_Exit", "abort",
-    "longjmp", "siglongjmp", "tmpfile", "mkstemp",
+    "longjmp", "siglongjmp", "setjmp", "quick_exit", "atexit", "tmpfile", "mkstemp",
 }
 
 _ALLOC_CALLS = {"malloc", "calloc", "realloc"}
@@ -190,28 +190,34 @@ def _unwrap_parens(node):
     return node
 
 
-def _is_zero_or_success_expr(node, src: bytes) -> bool:
-    """Return True if an exit() argument is empty, 0, or EXIT_SUCCESS."""
+def _is_explicit_nonzero_exit_arg(node, src: bytes) -> bool:
+    """Return True ONLY when exit() is given an explicit non-zero integer constant or EXIT_FAILURE."""
     if node is None:
-        return True
+        return False
     n = _unwrap_parens(node)
     txt = src[n.start_byte:n.end_byte].decode("utf-8", "ignore").strip()
     if not txt or txt == "EXIT_SUCCESS":
+        return False
+    if txt == "EXIT_FAILURE":
         return True
     if n.type == "cast_expression":
-        val = n.child_by_field_name("value")
-        return _is_zero_or_success_expr(val, src)
+        return _is_explicit_nonzero_exit_arg(n.child_by_field_name("value"), src)
     if n.type == "unary_expression":
         op = n.child_by_field_name("operator")
         arg = n.child_by_field_name("argument")
         if op and src[op.start_byte:op.end_byte].decode("utf-8", "ignore").strip() in ("+", "-"):
-            return _is_zero_or_success_expr(arg, src)
-    # Strip integer suffixes like 0U, 0L, 0ULL
+            return _is_explicit_nonzero_exit_arg(arg, src)
+        return False
     cleaned = re.sub(r"[uUlL]+$", "", txt)
     try:
-        return int(cleaned, 0) == 0
+        return int(cleaned, 0) != 0
     except ValueError:
         return False
+
+
+def _is_zero_or_success_expr(node, src: bytes) -> bool:
+    """Return True if an exit() argument is NOT an explicit non-zero constant / EXIT_FAILURE."""
+    return not _is_explicit_nonzero_exit_arg(node, src)
 
 
 def _subtree_calls_alloc(node, src: bytes) -> bool:
@@ -258,9 +264,13 @@ def _collect_alloc_vars_before(fn_node, limit_byte: int, src: bytes) -> set[str]
         elif n.type == "assignment_expression":
             lhs = n.child_by_field_name("left")
             rhs = n.child_by_field_name("right")
-            if lhs is not None and rhs is not None and _subtree_calls_alloc(rhs, src):
-                if lhs.type == "identifier":
-                    alloc_vars.add(src[lhs.start_byte:lhs.end_byte].decode("utf-8", "ignore"))
+            if lhs is not None and rhs is not None and lhs.type == "identifier":
+                vname = src[lhs.start_byte:lhs.end_byte].decode("utf-8", "ignore")
+                if _subtree_calls_alloc(rhs, src):
+                    alloc_vars.add(vname)
+                else:
+                    # Reassignment to non-alloc value (e.g. `p = NULL;`) invalidates OOM provenance
+                    alloc_vars.discard(vname)
         for c in n.children:
             walk(c)
 
@@ -376,20 +386,47 @@ def check_forbidden(cand_code: str, ghidra_code: str = "", max_len_ratio: float 
     if len(re.findall(r"(?m)^\s*(?:int|long|double|float|char)\s+(?:i|tmp|v|var|x)\d{2,}\s*(?:=|;)", cand_code)) >= 12:
         return "degenerate_var_loop"
 
-    # Check inline asm / pragmas / forbidden includes
-    stripped = _strip_comments_and_strings(cand_code)
+    # Normalize backslash-newline line splices so tokens like `__as\\\nm__` cannot evade lexical checks
+    unspliced = re.sub(r"\\\r?\n", "", cand_code)
+    # Block C99 digraphs (%:) and trigraphs (??=) for preprocessor directives
+    if re.search(r"(?:%:|\?\?=)\s*(?:include|pragma|define|line)\b", unspliced):
+        return "preprocessor_digraph_or_trigraph"
+
+    # Check inline asm / pragmas / _Pragma / constructor-destructor attributes / #define aliasing / forbidden includes
+    stripped = _strip_comments_and_strings(unspliced)
     if re.search(r"\b(?:__asm__|__asm|asm)\b", stripped):
         return "inline_asm"
-    if re.search(r"#\s*pragma\b", cand_code):
+    if re.search(r"#\s*pragma\b", unspliced) or re.search(r"\b_Pragma\s*\(", stripped):
         return "pragma_directive"
+    if re.search(r"__attribute__\s*\(\s*\([^)]*\b(?:constructor|destructor)\b", stripped):
+        return "forbidden_attribute:constructor_or_destructor"
 
-    for inc in re.findall(r'#\s*include\s*[<"]([^>"]+)[>"]', cand_code):
-        inc_clean = inc.strip()
+    # Block #define aliasing of forbidden calls, exit, asm, or preprocessor token-pasting (`##`)
+    for m_def in re.finditer(r"(?m)^\s*#\s*define\s+([A-Za-z_]\w*)(?:\([^)]*\))?\s+(.+)$", unspliced):
+        rhs_def = m_def.group(2)
+        if "##" in rhs_def:
+            return "forbidden_define_token_paste"
+        for tok in re.findall(r"\b[A-Za-z_]\w*\b", rhs_def):
+            if tok in FORBIDDEN_CALLS or tok in ("exit", "asm", "__asm", "__asm__", "_Pragma"):
+                return f"forbidden_define_alias:{tok}"
+
+    # Block quoted/relative/absolute/macro #include directives and forbidden system headers
+    for m_inc in re.finditer(r"(?m)^\s*#\s*include\s+(.+)$", unspliced):
+        inc_rhs = m_inc.group(1).strip()
+        inc_rhs = re.sub(r"//.*$|/\*.*?\*/", "", inc_rhs).strip()
+        if inc_rhs.startswith('"'):
+            return f"forbidden_quoted_include:{inc_rhs[:40]}"
+        m_ang = re.match(r"^<([^>]+)>$", inc_rhs)
+        if not m_ang:
+            return f"forbidden_macro_include:{inc_rhs[:40]}"
+        inc_clean = m_ang.group(1).strip()
+        if ".." in inc_clean or inc_clean.startswith("/"):
+            return f"forbidden_header_path:{inc_clean[:40]}"
         if inc_clean in FORBIDDEN_HEADERS or inc_clean.startswith(("sys/", "linux/", "netinet/", "arpa/", "asm/")):
             return f"forbidden_header:{inc_clean}"
 
-    # Parse AST to check forbidden calls and huge static tables
-    src = cand_code.encode("utf-8", errors="replace")
+    # Parse AST to check forbidden calls (including parenthesized & function-pointer indirection) and huge static tables
+    src = unspliced.encode("utf-8", errors="replace")
     tree = _PARSER.parse(src)
     ghidra_init_max = 0
     ghidra_has_exit = False
@@ -400,14 +437,48 @@ def check_forbidden(cand_code: str, ghidra_code: str = "", max_len_ratio: float 
         _, _, g_callees, _ = _collect_ast_symbols(ghidra_code)
         ghidra_has_exit = "exit" in g_callees
 
+    # Collect local variable & parameter names declared in candidate so benign locals like `int open = 0;` aren't flagged
+    declared_locals: set[str] = set()
+
+    def _collect_locals(n):
+        if n.type in ("parameter_declaration", "init_declarator"):
+            decl = n.child_by_field_name("declarator")
+            v = _extract_decl_ident(decl, src)
+            if v:
+                declared_locals.add(v)
+        elif n.type == "declaration":
+            for c in n.children:
+                if c.type in ("identifier", "pointer_declarator", "array_declarator"):
+                    v = _extract_decl_ident(c, src)
+                    if v:
+                        declared_locals.add(v)
+        for c in n.children:
+            _collect_locals(c)
+
+    _collect_locals(tree.root_node)
+
     forbidden_hit: Optional[str] = None
+
+    def _leaf_init_count(node) -> int:
+        total = 0
+        for c in node.children:
+            if c.type in ("{", "}", ","):
+                continue
+            if c.type == "initializer_list":
+                total += _leaf_init_count(c)
+            else:
+                total += 1
+        return total
 
     def walk(n):
         nonlocal forbidden_hit
         if forbidden_hit:
             return
         if n.type == "call_expression":
-            fn = n.child_by_field_name("function")
+            fn = _unwrap_parens(n.child_by_field_name("function"))
+            # Unwrap simple dereference `(*system)(...)`
+            while fn is not None and fn.type == "pointer_expression":
+                fn = _unwrap_parens(fn.child_by_field_name("argument"))
             if fn and fn.type == "identifier":
                 cname = src[fn.start_byte:fn.end_byte].decode("utf-8", "ignore")
                 if cname in FORBIDDEN_CALLS:
@@ -426,9 +497,17 @@ def check_forbidden(cand_code: str, ghidra_code: str = "", max_len_ratio: float 
                     if not (ghidra_has_exit or _is_in_oom_branch(n, src)):
                         forbidden_hit = "forbidden_call:exit"
                         return
+        elif n.type == "identifier":
+            # Catch function-pointer indirection like `void (*fp)(int) = _exit; fp(0);`
+            ident = src[n.start_byte:n.end_byte].decode("utf-8", "ignore")
+            if ident in FORBIDDEN_CALLS and ident not in declared_locals:
+                p = n.parent
+                if p is not None and p.type not in ("field_identifier", "field_expression", "declaration", "function_declarator"):
+                    forbidden_hit = f"forbidden_ref:{ident}"
+                    return
         elif n.type == "initializer_list":
-            # Count direct expressions in initializer list (blocks lookup-table hacks)
-            count = sum(1 for c in n.children if c.type not in ("{", "}", ","))
+            # Recursively count leaf expressions so nested 2D/3D lookup tables cannot evade the cap
+            count = _leaf_init_count(n)
             if count > max(64, ghidra_init_max * 2):
                 forbidden_hit = f"lookup_table_init:{count}"
                 return
@@ -442,10 +521,18 @@ def check_forbidden(cand_code: str, ghidra_code: str = "", max_len_ratio: float 
 def _max_initializer_list_size(root) -> int:
     best = 0
 
+    def _leaf_cnt(node) -> int:
+        tot = 0
+        for c in node.children:
+            if c.type in ("{", "}", ","):
+                continue
+            tot += _leaf_cnt(c) if c.type == "initializer_list" else 1
+        return tot
+
     def walk(n):
         nonlocal best
         if n.type == "initializer_list":
-            cnt = sum(1 for c in n.children if c.type not in ("{", "}", ","))
+            cnt = _leaf_cnt(n)
             if cnt > best:
                 best = cnt
         for c in n.children:

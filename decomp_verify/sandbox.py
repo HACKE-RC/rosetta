@@ -139,3 +139,34 @@ def run_sandboxed(
             stderr=e.stderr or b"",
             timed_out=True,
         )
+
+
+def run_sandboxed_compile(
+    cmd: list[str],
+    workdir: Path,
+    *,
+    timeout_s: float = 12.0,
+    memory_max: str = "1024M",
+    tasks_max: int = 64,
+) -> ExecResult:
+    """Compile untrusted C code inside bwrap so host files (/home, /etc, secrets) are invisible to clang/gcc."""
+    wprefix = str(workdir.resolve())
+    wraw = str(workdir)
+    mapped_cmd: list[str] = []
+    for arg in cmd:
+        if arg.startswith(wprefix + "/"):
+            mapped_cmd.append("/work/" + arg[len(wprefix) + 1 :])
+        elif arg.startswith(wraw + "/"):
+            mapped_cmd.append("/work/" + arg[len(wraw) + 1 :])
+        elif arg == wprefix or arg == wraw:
+            mapped_cmd.append("/work")
+        else:
+            mapped_cmd.append(arg)
+    return run_sandboxed(
+        mapped_cmd,
+        workdir,
+        timeout_s=timeout_s,
+        memory_max=memory_max,
+        tasks_max=tasks_max,
+        use_cgroup=False,
+    )

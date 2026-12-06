@@ -22,7 +22,7 @@ def _k(tokens: float) -> str:
 def build_benchmarks() -> None:
     M = PDATA["models"]
     splits = [
-        ("humaneval_fullabi", "HumanEval"),
+        ("humaneval_fullabi", "HumanEval (Track A)"),
         ("mbpp", "MBPP"),
         ("github2025", "GitHub-2025"),
         ("exebench_test", "ExeBench"),
@@ -33,43 +33,44 @@ def build_benchmarks() -> None:
         ("POOLED", "Pooled"),
     ]
     lead = "rosetta_v8_s45_8bench_e95"
-    repair_tag = "rosetta_v8_s45_8bench_repair3" if "rosetta_v8_s45_8bench_repair3" in M else "v3_flagship_8bench_hybrid3"
+    repair_tag = (
+        "rosetta_v8_s45_8bench_repair3_blind"
+        if "rosetta_v8_s45_8bench_repair3_blind" in M
+        else "rosetta_v8_s45_8bench_repair3"
+    )
+    base_tag = (
+        "base_plus_8bench_e35"
+        if "base_plus_8bench_e35" in M
+        else ("base_plus_8bench_e95" if "base_plus_8bench_e95" in M else "base_8bench_nosig_1shot_think8k")
+    )
     series = [
-        ("raw_ghidra", "Raw Ghidra 12.2", GRAY2, "circle", 2.4),
-        ("sk2decompile_6.7b_full", "SK2Decompile-6.7B", GRAY4, "circle", 2.4),
-        ("v4_direct_s40_8bench_nosig_1shot", "Rosetta-Fast", BLUE, "circle", 2.4),
-        (repair_tag, "Rosetta-Repair (3-turn)", BLUE, "diamond", 2.3),
-        (lead, "Rosetta (e = 0.95)", ORANGE, "circle", 3.0),
+        ("raw_ghidra", "Raw Ghidra", GRAY2, "circle", 2.3),
+        ("sk2decompile_6.7b_full", "SK2Decompile-6.7B", GRAY4, "square", 2.1),
+        (base_tag, "Base (BF, no RL)", GRAY3, "triangle", 2.2),
+        ("v4_direct_s40_8bench_nosig_1shot", "Rosetta-Fast", BLUE, "circle", 2.3),
+        (repair_tag, "Rosetta-Repair (blind)", BLUE, "diamond", 2.3),
+        (lead, "Rosetta (e = 0.95)", ORANGE, "circle", 2.9),
     ]
 
-    def value(tag: str, key: str) -> tuple[float, bool]:
+    def value(tag: str, key: str) -> float:
         rec = M[tag][key]
         if key != "POOLED":
-            return float(rec["fuzz_pct"]), False
+            return float(rec["fuzz_pct"])
         v = rec.get("fuzz_pct2")
-        if v is None:
-            v = rec.get("fuzz_common_pct2") if rec.get("fuzz_common_pct2") is not None else rec.get("fuzz_pct")
-        return float(v), rec["fuzz_n"] != rec["n_rows"]
+        return float(v if v is not None else rec["fuzz_pct"])
 
-    pooled = M[lead]["POOLED"]
-    common_n = pooled["fuzz_common_n"]
-
-    row_h, group_gap = 13.0, 6.0
+    row_h, group_gap = 15.5, 6.0
     top = 30.0
-    lx, x0, x1 = 84.0, 92.0, 420.0
+    lx, x0, x1 = 98.0, 106.0, 424.0
     vx = W - 4.0
     sx = Linear(20, 100, x0, x1)
     bottom = top + len(splits) * row_h + group_gap
     H = bottom + 26.0
     s = Svg(W, H)
 
-    items = [("dot" if k == "circle" else k, c, lbl) for _, lbl, c, k, _ in series[:3]] + [
-        ("diamond", BLUE, series[3][1]),
-        ("dot", ORANGE, series[4][1]),
-        ("ring", GRAY3, f"Common {common_n:,} rows"),
-    ]
-    legend(s, W / 2, 8.0, items, gap=10.0, anchor="middle")
-    assert legend_width(items, gap=10.0) <= W - 8, "legend overflows"
+    items = [("dot" if k == "circle" else k, c, lbl) for _, lbl, c, k, _ in series]
+    legend(s, W / 2, 8.0, items, gap=7.5, anchor="middle")
+    assert legend_width(items, gap=7.5) <= W - 4, "legend overflows"
 
     grid_x(s, sx, [20, 40, 60, 80, 100], top - 4, bottom, fmt=lambda v: f"{v:g}%")
     s.text(vx, top - 3, "Rosetta", size=FS_TICK, fill=ORANGE, anchor="end")
@@ -83,15 +84,16 @@ def build_benchmarks() -> None:
             (f"  {n:,}", {"fill": MUTED}),
         ], size=FS_LABEL, anchor="end")
 
-        vals = [(tag, *value(tag, key), color, kind, r) for tag, _, color, kind, r in series]
+        vals = [(tag, value(tag, key), color, kind, r) for tag, _, color, kind, r in series]
         xs = [sx(v) for _, v, *_ in vals]
         s.line(min(xs), cy, max(xs), cy, stroke=HAIRLINE, width=1.0)
 
+        # Dodge threshold >= 5.8 pt (> 2*r_max) so no two markers ever collide
         dodge: dict[str, float] = {}
         order = sorted(vals, key=lambda t: t[1])
         clusters: list[list[tuple]] = []
         for t in order:
-            if clusters and sx(t[1]) - sx(clusters[-1][-1][1]) < 2.5:
+            if clusters and sx(t[1]) - sx(clusters[-1][-1][1]) < 5.8:
                 clusters[-1].append(t)
             else:
                 clusters.append([t])
@@ -99,20 +101,18 @@ def build_benchmarks() -> None:
             if len(c) > 1:
                 rest = [t for t in c if t[0] != lead]
                 if len(rest) < len(c):
+                    offsets = [-4.6, 4.6, -8.4, 8.4]
                     for j, t in enumerate(rest):
-                        dodge[t[0]] = -4.6 * (j + 1)
+                        dodge[t[0]] = offsets[j % len(offsets)]
                 else:
                     for j, t in enumerate(rest):
-                        dodge[t[0]] = (j - (len(c) - 1) / 2) * 4.4
+                        dodge[t[0]] = (j - (len(c) - 1) / 2) * 4.8
 
-        for tag, v, common, color, kind, r in vals:
+        for tag, v, color, kind, r in vals:
             y = cy + dodge.get(tag, 0.0)
-            if common:
-                s.marker("ring", sx(v), y, r, fill=color)
-            else:
-                s.marker(kind, sx(v), y, r, fill=color, stroke="#ffffff", width=0.6)
+            s.marker(kind, sx(v), y, r, fill=color, stroke="#ffffff", width=0.6)
 
-        lv = value(lead, key)[0]
+        lv = value(lead, key)
         s.text(vx, cy + FS_TICK * 0.35, f"{lv:.1f}", size=FS_TICK, fill=ORANGE, anchor="end", bold=is_pool)
 
     s.text((x0 + x1) / 2, bottom + 20, "Strict differential-fuzz exact match (%)", size=FS_LABEL,
@@ -128,27 +128,37 @@ def build_pareto() -> None:
     models = PDATA["models"]
     base_tb_lo = es["controls"]["base_plus_track_b_e35"]
     base_tb_hi = es["controls"]["base_plus_track_b_e95"]
-    base_8 = models["base_8bench_nosig_1shot_think8k"]["POOLED"]
-    repair_tag = "rosetta_v8_s45_8bench_repair3" if "rosetta_v8_s45_8bench_repair3" in models else "v3_flagship_8bench_hybrid3"
+    base_8_tag = (
+        "base_plus_8bench_e35"
+        if "base_plus_8bench_e35" in models
+        else ("base_plus_8bench_e95" if "base_plus_8bench_e95" in models else "base_8bench_nosig_1shot_think8k")
+    )
+    base_8 = models[base_8_tag]["POOLED"]
+    repair_tag = (
+        "rosetta_v8_s45_8bench_repair3_blind"
+        if "rosetta_v8_s45_8bench_repair3_blind" in models
+        else "rosetta_v8_s45_8bench_repair3"
+    )
     rrep_8 = models[repair_tag]["POOLED"]
     sk2_8 = models["sk2decompile_6.7b_full"]["POOLED"]
     ds_v4 = {a["id"]: a for a in PDATA["published_sota_anchors"]}["deepseek_v4_ida"]
 
-    pw, top, ph = 186.0, 22.0, 150.0
+    pw, top, ph = 180.0, 22.0, 152.0
     bottom = top + ph
     H = bottom + 30.0
-    pa, pb = 26.0, 270.0
+    pa, pb = 34.0, 278.0
     s = Svg(W, H)
     sy = Linear(48, 96, bottom, top)
 
-    def frame(px: float, letter: str, title: str) -> Log:
+    def frame(px: float, letter: str, title: str, y_title: str) -> Log:
         sx = Log(150, 25000, px, px + pw)
-        panel_title(s, px - 22, 9.0, letter, title)
+        panel_title(s, px - 28, 9.0, letter, title)
         grid_y(s, sy, [50, 60, 70, 80, 90], px, px + pw, fmt=lambda v: f"{v:g}%")
         grid_x(s, sx, [200, 500, 1000, 2000, 5000, 10000], top, bottom,
                fmt=lambda v: f"{v / 1000:g}K" if v >= 1000 else f"{v:g}")
         s.line(px, bottom, px + pw, bottom, stroke=AXIS, width=0.6)
         s.text(px + pw / 2, bottom + 21, "Generated tokens per function", size=FS_LABEL, fill=TEXT, anchor="middle")
+        s.text(px - 24, (top + bottom) / 2, y_title, size=FS_LABEL, fill=TEXT, anchor="middle", rotate=-90)
         return sx
 
     def label(x: float, y: float, where: str, parts: list[tuple[str, dict]]) -> None:
@@ -170,19 +180,22 @@ def build_pareto() -> None:
             e = f"e = {r['effort']:g}  " if show_e else ""
             label(x, y, where, [(e, {"fill": MUTED}), (f"{r[key]:.1f}%", {"fill": color})])
         x, y = xy[-1]
-        s.text(x + 5, y + FS_TICK * 0.35, name, size=FS_TICK, fill=color, bold=True)
+        s.text(x + 4, y + FS_TICK * 0.35, name, size=FS_TICK, fill=color, bold=True)
 
-    def reference(sx: Log, px: float, v: float, text: str, below: bool) -> None:
+    def reference(sx: Log, px: float, v: float, text: str, below: bool, align_right: bool = False) -> None:
         y = sy(v)
         s.line(px, y, px + pw, y, stroke=GRAY3, width=0.6, dash="2 1.6")
-        s.spans(px + 2, y + (8.0 if below else -3.0), [(text, {"fill": MUTED}), (f"  {v:.1f}%", {"fill": GRAY3})],
-                size=FS_TICK, halo=True)
+        tx = px + pw - 2 if align_right else px + 2
+        anc = "end" if align_right else "start"
+        s.spans(tx, y + (8.0 if below else -3.0), [(text, {"fill": MUTED}), (f"  {v:.1f}%", {"fill": GRAY3})],
+                size=FS_TICK, anchor=anc, halo=True)
 
     # a: HumanEval-Decompile, re-executability
-    sxa = frame(pa, "a", "HumanEval-Decompile")
-    reference(sxa, pa, float(ds_v4["re_exe_pct"]), "DeepSeek-V4 (IDA Pro)", below=True)
+    sxa = frame(pa, "a", "HumanEval-Decompile", "Re-executability (%)")
+    # Place DeepSeek-V4 label right-aligned below line so blue Track A line never intersects it
+    reference(sxa, pa, float(ds_v4["re_exe_pct"]), "DeepSeek-V4 (IDA Pro)", below=True, align_right=True)
     for lbl_b, rec_b, where_b in [
-        ("Base e = 0.35", base_tb_lo, "ul"),
+        ("Base e = 0.35", base_tb_lo, "lr"),
         ("Base e = 0.95", base_tb_hi, "b"),
     ]:
         xb, yb = sxa(float(rec_b["avg_tokens"])), sy(float(rec_b["re_exe_pct"]))
@@ -194,27 +207,27 @@ def build_pareto() -> None:
         (ta["rosetta_v8_s45_8bench_e95"], "lr", "", False),
     ], "re_exe_pct", BLUE, "3 2", "Track A")
     ladder(sxa, [
-        (tb["v4_direct_s40_track_b_nosig_1shot"], "ul", "", True),
+        (tb["v4_direct_s40_track_b_nosig_1shot"], "ur", "", True),
         (tb["rosetta_v8_s45_track_b_e35"], "l", "", True),
         (tb["rosetta_v8_s45_track_b_e55"], "ul", "", True),
         (tb["rosetta_v8_s45_track_b_e95"], "ur", "", True),
     ], "re_exe_pct", ORANGE, None, "Track B")
 
     # b: eight benchmarks pooled, strict fuzz
-    sxb = frame(pb, "b", "Eight benchmarks pooled")
-    reference(sxb, pb, float(sk2_8["fuzz_common_pct2"]), f"SK2Decompile-6.7B (common {sk2_8['fuzz_common_n']:,})", below=False)
+    sxb = frame(pb, "b", "Eight benchmarks pooled (N = 1,481)", "Fuzz exact match (%)")
+    reference(sxb, pb, float(sk2_8["fuzz_pct2"]), "SK2Decompile-6.7B (1,481)", below=False)
     xb8, yb8 = sxb(float(base_8["tok_per_row"])), sy(float(base_8["fuzz_pct2"]))
     _cross(s, xb8, yb8, 2.2, GRAY3)
-    label(xb8, yb8, "b", [("Base (no RL)  ", {"fill": MUTED}), (f"{base_8['fuzz_pct2']:.1f}%", {"fill": GRAY3}),
-                          (f", {_k(base_8['tok_per_row'])} tok", {"fill": MUTED})])
+    label(xb8, yb8, "b", [("Base (BF, no RL)  ", {"fill": MUTED}), (f"{base_8['fuzz_pct2']:.1f}%", {"fill": GRAY3}),
+                          (f", {_k(base_8['tok_per_row'])}", {"fill": MUTED})])
     ladder(sxb, [
-        (b8["v4_direct_s40_8bench_nosig_1shot"], "ul", "", True),
+        (b8["v4_direct_s40_8bench_nosig_1shot"], "ur", "", True),
         (b8["rosetta_v8_s45_8bench_e55"], "lr", "", True),
         (b8["rosetta_v8_s45_8bench_e95"], "lr", "", True),
     ], "fuzz_pct", ORANGE, None, "Blind")
     xr, yr = sxb(rrep_8["tok_per_row"]), sy(rrep_8["fuzz_pct2"])
     s.marker("diamond", xr, yr, 2.4, fill=BLUE, stroke="#ffffff", width=0.6)
-    label(xr, yr, "u", [("Rosetta-Repair  ", {"fill": BLUE}), (f"{rrep_8['fuzz_pct2']:.1f}%", {"fill": BLUE})])
+    label(xr, yr, "u", [("Rosetta-Repair (blind)  ", {"fill": BLUE}), (f"{rrep_8['fuzz_pct2']:.1f}%", {"fill": BLUE})])
 
     s.save("fig_pareto")
 

@@ -465,7 +465,8 @@ def plot_v4_effort_and_frontier() -> None:
     ]:
         for j, dval in [(0, ded[skey]["rw_dedup_pct"]), (4, ded[skey]["ood_dedup_pct"])]:
             xp = bar_xs[tag][j]
-            ax_b.plot([xp, xp], [bar_tops[tag][j] + 4.5, dval - 1.2], color=col, ls=":", lw=0.9, zorder=5)
+            if dval > bar_tops[tag][j] + 2.5:
+                ax_b.plot([xp, xp], [bar_tops[tag][j] + 1.2, dval - 1.2], color=col, ls=":", lw=0.9, zorder=5)
             ax_b.scatter([xp], [dval], marker="D", s=26, facecolor="#ffffff", edgecolor=col, lw=1.2, zorder=8)
             ax_b.text(xp, dval + 2.0, f"{dval:.1f}", ha="center", va="bottom", fontsize=6.7, fontweight="bold", color=col, zorder=9)
 
@@ -522,7 +523,9 @@ def plot_v4_memorization_and_pocs() -> None:
     pdata = load_paper_data()
     fh = pdata.get("frontier_head_to_head", {})
     mem = fh.get("memorization", {}).get("systems", {})
-    sa = pdata.get("security_audit", {}).get("systems", {})
+    q38_path = EVALS_DIR / "security_audit_qwen38.json"
+    sa_doc = json.loads(q38_path.read_text(encoding="utf-8")) if q38_path.exists() else pdata.get("security_audit", {})
+    sa = sa_doc.get("systems", {})
     if not mem or not sa:
         return
 
@@ -561,9 +564,13 @@ def plot_v4_memorization_and_pocs() -> None:
                   color=PALETTE["ink"] if idx == 0 else PALETTE["label"], zorder=6)
     for idx, (b, v, k) in enumerate(zip(b2, rare_vals, rare_ks)):
         is_ours = mem_specs[idx][4]
+        is_fast = "direct" in mem_specs[idx][0]
+        lbl_col = PALETTE["ink"] if idx == 0 else (
+            PALETTE["secondary"] if is_fast else (PALETTE["accent_dark"] if is_ours else PALETTE["label"])
+        )
         ax_l.text(b.get_x() + b.get_width() / 2.0, v + 1.4, f"{v:.1f}%", ha="center", va="bottom",
                   fontsize=7.7, fontweight="bold",
-                  color=PALETTE["ink"] if idx == 0 else (PALETTE["accent_dark"] if is_ours else PALETTE["label"]), zorder=6)
+                  color=lbl_col, zorder=6)
 
     # Forensic contamination callout box pointing cleanly to Opus 5.5
     ax_l.annotate(
@@ -594,22 +601,27 @@ def plot_v4_memorization_and_pocs() -> None:
     ]
     ax_l.legend(handles=leg_l, loc="lower center", bbox_to_anchor=(0.5, 1.008), ncol=2, fontsize=7.2, frameon=True, columnspacing=0.9)
 
-    # ---- Panel B: Live ASan-Verified Zero-Day PoC Recovery (N=108) ----
-    supp_path = EVALS_DIR / "paper_verification_supplement.json"
-    s108 = json.loads(supp_path.read_text(encoding="utf-8")).get("security_audit_n108_exact", {}) if supp_path.exists() else {}
-    repair_sa_tag = "rosetta_v8_s45_8bench_repair3" if "rosetta_v8_s45_8bench_repair3" in sa else "v3_flagship_8bench_hybrid3"
+    # ---- Panel B: Symbolized-func0 ASan-Verified PoC Recovery (N=108, Qwen3.8-27B Auditor) ----
+    repair_sa_tag = (
+        "rosetta_v8_s45_8bench_repair3_blind"
+        if "rosetta_v8_s45_8bench_repair3_blind" in sa
+        else "rosetta_v8_s45_8bench_repair3"
+    )
     poc_rows = [
         ("Blind pass@1 (Zero-Signature)", [
             ("raw_ghidra", "Raw Ghidra 12.2", PALETTE["raw_ghidra"], False, False),
+            ("llm4decompile_6.7b_v2_full", "LLM4Decompile-6.7B", PALETTE["llm4decompile_6.7b"], False, False),
+            ("autodecompiler_6.7b_pscode_full", "AutoDecompiler-6.7B", PALETTE["llm4decompile_6.7b"], False, False),
             ("sk2decompile_6.7b_full", "SK2Decompile-6.7B", PALETTE["llm4decompile_6.7b"], False, False),
-            ("omp_opus55_ood_nosig_1shot", "Claude Opus 5.5 (blind)", PALETTE["opus"], False, False),
-            ("omp_astra_ood_nosig_1shot", "GPT-6 Astra (blind)", PALETTE["astra"], False, False),
+            ("base_plus_ood_e95", "Base (e=0.95, no RL)", PALETTE.get("base", "#7d8590"), False, False),
             ("rosetta_v8_s45_8bench_e55", "Rosetta (medium, blind)", PALETTE["accent_light"], False, True),
             ("rosetta_v8_s45_8bench_e95", "Rosetta (high, blind)", PALETTE["accent"], False, True),
+            ("omp_astra_ood_nosig_1shot", "GPT-6 Astra (blind)", PALETTE["astra"], False, False),
+            ("omp_opus55_ood_nosig_1shot", "Claude Opus 5.5 (blind)", PALETTE["opus"], False, False),
         ]),
-        ("3-Turn Repair Loop & Ground-Truth Reference", [
-            ("ground_truth_ref", "Ground-Truth Source C (ref)", "#ffffff", True, False),
-            (repair_sa_tag, "Rosetta-Repair (3-turn loop)", PALETTE["secondary"], False, True),
+        ("3-Turn Blind Repair & Ground-Truth Reference", [
+            ("ground_truth_ref", "Ground-Truth Source C (no comments)", "#ffffff", True, False),
+            (repair_sa_tag, "Rosetta-Repair (blind 3-turn)", PALETTE["secondary"], False, True),
         ]),
     ]
 
@@ -618,13 +630,12 @@ def plot_v4_memorization_and_pocs() -> None:
     yticks: list[float] = []
     ylabels: list[str] = []
     y_bold: list[bool] = []
-    y_rosetta_plus: float | None = None
 
     for g_idx, (g_title, items) in enumerate(poc_rows):
         if g_idx > 0:
             y_pos += 0.45
         ax_r.axhspan(y_pos - 0.34, y_pos + 0.32, color=PALETTE["band"], zorder=1)
-        ax_r.text(0.8, y_pos, g_title, va="center", ha="left", fontsize=8.0, fontweight="bold", color=PALETTE["ink"], zorder=4)
+        ax_r.text(1.5, y_pos, g_title, va="center", ha="left", fontsize=8.0, fontweight="bold", color=PALETTE["ink"], zorder=4)
         y_pos += 0.85
 
         for tag, lbl, col, is_ref, is_bold in items:
@@ -632,27 +643,24 @@ def plot_v4_memorization_and_pocs() -> None:
             if not rec:
                 continue
             cnt = int(rec["poc_verified_count"])
-            f1 = float(s108[tag]["f1_pct"]) if tag in s108 else float(rec["f1_pct"])
+            tp, fp = int(rec["tp"]), int(rec["fp"])
+            prec = tp / max(tp + fp, 1)
+            rec_r = tp / 108.0
+            f1 = 100.0 * (2 * prec * rec_r / max(prec + rec_r, 1e-9))
             if is_ref:
                 ax_r.barh(y_pos, cnt, height=0.62, color="#ffffff", edgecolor=PALETTE["pub_edge"], lw=1.2, ls="--", zorder=3)
             else:
                 ax_r.barh(y_pos, cnt, height=0.62, color=col, edgecolor="#ffffff", lw=0.55, zorder=3)
-            if tag == "rosetta_v8_s45_8bench_e95":
-                y_rosetta_plus = y_pos
             txt_col = PALETTE["accent_dark"] if col == PALETTE["accent"] else (
                 PALETTE["secondary_dark"] if col == PALETTE["secondary"] else PALETTE["label"]
             )
-            extra = (
-                "  [1.57x Frontier · #1 F1]" if tag == "rosetta_v8_s45_8bench_e95"
-                else ("  [1.93x Frontier]" if tag == "rosetta_v8_s45_8bench_repair3" else "")
-            )
             ax_r.text(
-                cnt + 0.85,
+                cnt + 1.4,
                 y_pos,
-                f"{cnt}/108  (F1 {f1:.1f}%){extra}",
+                f"{cnt}/108  (F1 {f1:.1f}%)",
                 va="center",
                 ha="left",
-                fontsize=7.8,
+                fontsize=7.6,
                 fontweight="bold" if is_bold else "normal",
                 color=txt_col,
                 zorder=6,
@@ -660,13 +668,13 @@ def plot_v4_memorization_and_pocs() -> None:
             yticks.append(y_pos)
             ylabels.append(lbl)
             y_bold.append(is_bold)
-            y_pos += 0.84
+            y_pos += 0.82
 
-    # Subtle vertical dashed line at Frontier blind ceiling (14 PoCs)
-    ax_r.axvline(14, color=PALETTE["spine"], ls=":", lw=1.05, zorder=2)
+    gt_k = int(sa.get("ground_truth_ref", {}).get("poc_verified_count", 75))
+    ax_r.axvline(gt_k, color=PALETTE["spine"], ls=":", lw=1.05, zorder=2)
 
     ax_r.set_yticks(yticks)
-    ax_r.set_yticklabels(ylabels, fontsize=8.2)
+    ax_r.set_yticklabels(ylabels, fontsize=8.0)
     for tl, is_b in zip(ax_r.get_yticklabels(), y_bold):
         if is_b:
             tl.set_fontweight("bold")
@@ -674,10 +682,10 @@ def plot_v4_memorization_and_pocs() -> None:
         else:
             tl.set_color(PALETTE["label"])
     ax_r.set_ylim(y_pos - 0.12, -0.52)
-    ax_r.set_xlim(0, 56 if repair_sa_tag == "rosetta_v8_s45_8bench_repair3" else 66)
-    ax_r.set_xticks([0, 10, 20, 30, 40, 50])
-    ax_r.set_xlabel("Live ASan-Verified Exploit PoCs Recovered (out of 108 Vulnerable Functions)")
-    ax_r.set_title("(b) Live ASan Zero-Day Exploit PoC Recovery & Blind Audit F1", pad=36)
+    ax_r.set_xlim(0, 118)
+    ax_r.set_xticks([0, 20, 40, 60, 80, 100])
+    ax_r.set_xlabel("Symbolized func0 ASan-Verified PoCs (out of 108 Vulnerable Functions)")
+    ax_r.set_title("(b) Symbolized ASan PoC Recovery & Blind Audit F1 (Qwen3.8-27B Auditor)", pad=36)
 
     leg_r = [
         mpatches.Patch(facecolor=PALETTE["astra"], label="Frontier API / Baseline (Blind)"),

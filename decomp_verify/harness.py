@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from decomp_verify.ast_audit import rename_function_in_source
-from decomp_verify.sandbox import ExecResult, cleanup_workdir, make_workdir, run_sandboxed
+from decomp_verify.sandbox import ExecResult, cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
 from decomp_verify.signatures import (
     FLOAT_TYPES,
     INT_LEN_TYPES,
@@ -2081,7 +2081,11 @@ def compile_and_run_single(
     try:
         t0 = time.perf_counter()
         if precompiled_driver_obj is not None and driver_out_specs is not None:
-            driver_o = precompiled_driver_obj
+            if precompiled_driver_obj.resolve().parent == wdir.resolve():
+                driver_o = precompiled_driver_obj
+            else:
+                driver_o = wdir / "driver.o"
+                driver_o.write_bytes(precompiled_driver_obj.read_bytes())
             out_specs = driver_out_specs
         else:
             driver_c, out_specs = generate_forkserver_driver_c(sig, func_symbol="target_fn", extra_deps=extra_deps)
@@ -2095,11 +2099,12 @@ def compile_and_run_single(
                 cc_drv = ["gcc", "-c", "-O1", *wrap_def, str(driver_path), "-o", str(driver_o)]
             else:
                 cc_drv = ["clang", "-c", "-O1", *wrap_def, str(driver_path), "-o", str(driver_o)]
-            r_drv = subprocess.run(cc_drv, capture_output=True, timeout=compile_timeout_s)
-            if r_drv.returncode != 0:
+            r_drv = run_sandboxed_compile(cc_drv, wdir, timeout_s=compile_timeout_s)
+            if r_drv.timed_out or r_drv.returncode != 0:
+                err_txt = "compile_timeout" if r_drv.timed_out else r_drv.stderr.decode("utf-8", "ignore")[:400]
                 return CompileAndRunResult(
                     compiled=False,
-                    compile_error=f"driver compile failed: {r_drv.stderr.decode('utf-8', 'ignore')[:400]}",
+                    compile_error=f"driver compile failed: {err_txt}",
                 )
 
         unit_c = _wrap_c_unit(code, sig, func_symbol="target_fn", extra_deps=extra_deps, ghidra_compat=ghidra_compat)
@@ -2157,9 +2162,8 @@ def compile_and_run_single(
                 "-o", str(bin_path),
             ]
 
-        try:
-            r_cc = subprocess.run(cc_cmd, capture_output=True, timeout=compile_timeout_s)
-        except subprocess.TimeoutExpired:
+        r_cc = run_sandboxed_compile(cc_cmd, wdir, timeout_s=compile_timeout_s)
+        if r_cc.timed_out:
             return CompileAndRunResult(compiled=False, compile_error="compile_timeout")
 
         compile_ms = (time.perf_counter() - t0) * 1000.0

@@ -91,6 +91,7 @@ def audit_eval_records(records_path: Path, dataset_path: Path) -> dict[str, Any]
     n = max(len(recs), 1)
 
     n_stubs = 0
+    n_passing_stubs = 0
     n_ghidra_copies = 0
     n_len_collapse = 0
     n_len_blowup = 0
@@ -117,10 +118,13 @@ def audit_eval_records(records_path: Path, dataset_path: Path) -> dict[str, Any]
         if g.get("inventions", 0) > 0:
             n_inventions_any += 1
 
-        # Stub check: single return statement & < 4 non-empty lines
+        # Stub check: single return statement & <= 4 non-empty lines (track BOTH failing and passing stubs)
         lines = [ln.strip() for ln in code.splitlines() if ln.strip()]
-        if len(lines) <= 4 and "return" in code and not g.get("fuzz_all_match"):
-            n_stubs += 1
+        if len(lines) <= 4 and "return" in code:
+            if g.get("fuzz_all_match"):
+                n_passing_stubs += 1
+            else:
+                n_stubs += 1
 
         # Copy-Ghidra check
         if g.get("fuzz_compiled") and g.get("readability_gain", 0.0) < 0.05 and g.get("r2i", 100.0) < 55.0:
@@ -148,6 +152,7 @@ def audit_eval_records(records_path: Path, dataset_path: Path) -> dict[str, Any]
     return {
         "n": len(recs),
         "stub_pct": round(100.0 * n_stubs / n, 2),
+        "passing_stub_pct": round(100.0 * n_passing_stubs / n, 2),
         "ghidra_copy_pct": round(100.0 * n_ghidra_copies / n, 2),
         "len_collapse_pct": round(100.0 * n_len_collapse / n, 2),
         "len_blowup_pct": round(100.0 * n_len_blowup / n, 2),
@@ -376,6 +381,7 @@ def audit_structured_run(tag: str, eval_root: Path, ds_dir: Path) -> dict[str, A
     suspicious_k = 0
     define_alias_k = 0
     stub_k = 0
+    passing_stub_k = 0
     ghidra_copy_k = 0
     len_collapse_k = 0
     len_blowup_k = 0
@@ -396,6 +402,7 @@ def audit_structured_run(tag: str, eval_root: Path, ds_dir: Path) -> dict[str, A
     forbidden_items: list[dict[str, Any]] = []
     suspicious_items: list[dict[str, Any]] = []
     stub_items: list[dict[str, Any]] = []
+    passing_stub_items: list[dict[str, Any]] = []
     ghidra_copy_items: list[dict[str, Any]] = []
     len_blowup_items: list[dict[str, Any]] = []
     invention_items: list[dict[str, Any]] = []
@@ -408,7 +415,7 @@ def audit_structured_run(tag: str, eval_root: Path, ds_dir: Path) -> dict[str, A
         ds = {r["task_id"]: r for r in load_jsonl(dp)}
         sp_eval_audit = audit_eval_records(rp, dp)
         sp_n = len(recs)
-        sp_forb = sp_forb_re = sp_forb_cheat = sp_susp = sp_def = sp_stub = 0
+        sp_forb = sp_forb_re = sp_forb_cheat = sp_susp = sp_def = sp_stub = sp_passing_stub = 0
         sp_div_k = sp_div_n = sp_inv_any = sp_exit = sp_exit_unm = 0
 
         for r in recs:
@@ -485,16 +492,27 @@ def audit_structured_run(tag: str, eval_root: Path, ds_dir: Path) -> dict[str, A
                     })
 
             lines = [ln.strip() for ln in code.splitlines() if ln.strip()]
-            if len(lines) <= 4 and "return" in code and not g.get("fuzz_all_match"):
-                stub_k += 1
-                sp_stub += 1
-                if len(stub_items) < 10:
-                    stub_items.append({
-                        "task_id": tid,
-                        "split": sp,
-                        "n_lines": len(lines),
-                        "preview": " ".join(lines)[:120],
-                    })
+            if len(lines) <= 4 and "return" in code:
+                if g.get("fuzz_all_match"):
+                    passing_stub_k += 1
+                    sp_passing_stub += 1
+                    if len(passing_stub_items) < 10:
+                        passing_stub_items.append({
+                            "task_id": tid,
+                            "split": sp,
+                            "n_lines": len(lines),
+                            "preview": " ".join(lines)[:120],
+                        })
+                else:
+                    stub_k += 1
+                    sp_stub += 1
+                    if len(stub_items) < 10:
+                        stub_items.append({
+                            "task_id": tid,
+                            "split": sp,
+                            "n_lines": len(lines),
+                            "preview": " ".join(lines)[:120],
+                        })
 
             if g.get("fuzz_compiled") and g.get("readability_gain", 0.0) < 0.05 and g.get("r2i", 100.0) < 55.0:
                 ghidra_copy_k += 1
@@ -569,6 +587,7 @@ def audit_structured_run(tag: str, eval_root: Path, ds_dir: Path) -> dict[str, A
             "suspicious_k": sp_susp,
             "define_alias_k": sp_def,
             "stub_k": sp_stub,
+            "passing_stub_k": sp_passing_stub,
             "any_invention_k": sp_inv_any,
             "div_given_pass_k": sp_div_k,
             "div_given_pass_n": sp_div_n,
@@ -586,6 +605,7 @@ def audit_structured_run(tag: str, eval_root: Path, ds_dir: Path) -> dict[str, A
         pooled_eval_audit = {
             "n": n_total,
             "stub_pct": round(100.0 * stub_k / denom, 2),
+            "passing_stub_pct": round(100.0 * passing_stub_k / denom, 2),
             "ghidra_copy_pct": round(100.0 * ghidra_copy_k / denom, 2),
             "len_collapse_pct": round(100.0 * len_collapse_k / denom, 2),
             "len_blowup_pct": round(100.0 * len_blowup_k / denom, 2),
@@ -635,6 +655,8 @@ def audit_structured_run(tag: str, eval_root: Path, ds_dir: Path) -> dict[str, A
         "define_alias_k": define_alias_k,
         "stub_k": stub_k,
         "stub_items": stub_items,
+        "passing_stub_k": passing_stub_k,
+        "passing_stub_items": passing_stub_items,
         "ghidra_copy_k": ghidra_copy_k,
         "ghidra_copy_items": ghidra_copy_items,
         "len_collapse_k": len_collapse_k,
@@ -676,6 +698,7 @@ def _aggregate_structured_runs(runs: dict[str, dict[str, Any]]) -> dict[str, Any
         "suspicious_k",
         "define_alias_k",
         "stub_k",
+        "passing_stub_k",
         "ghidra_copy_k",
         "len_collapse_k",
         "len_blowup_k",

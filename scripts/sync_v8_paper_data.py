@@ -4,9 +4,11 @@ paper_data.json, runs/evals/paper_verification_supplement.json, and runs/evals/f
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import random
+import re
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +61,86 @@ def boot_ci(vals: list[int], n_boot: int = 2000, seed: int = 42) -> dict[str, An
         "ci95_lo": round(means[int(0.025 * n_boot)], 2),
         "ci95_hi": round(means[int(0.975 * n_boot)], 2),
     }
+
+
+def _func_cluster_key(row: dict[str, Any], split: str) -> str:
+    """Group compiled variants (-O0..-O3, cross-ISA) by unique underlying C function / problem."""
+    if split in ("humaneval_fullabi", "humaneval_track_b", "humaneval"):
+        tid = str(row.get("task_id", ""))
+        m = re.match(r"^(he_\d+)", tid)
+        if m:
+            # Group 4 opt levels of same HumanEval problem (he_656..he_659 -> problem index // 4)
+            num = int(m.group(1).split("_")[1])
+            return f"he_prob_{num // 4}"
+    ref = re.sub(r"\s+", " ", (row.get("ref_code") or "").strip())
+    if ref:
+        return "ref:" + hashlib.sha1(ref.encode("utf-8")).hexdigest()[:16]
+    return f"{split}:{re.sub(r'_O[0-3s]$', '', str(row.get('task_id', '')))}"
+
+
+def cluster_boot_ci(
+    cluster_vals: dict[str, list[int]], n_boot: int = 2000, seed: int = 42
+) -> dict[str, Any]:
+    """Problem/function-clustered bootstrap 95% CI resampling unique clusters with replacement."""
+    keys = sorted(cluster_vals.keys())
+    c = len(keys)
+    all_v = [v for vs in cluster_vals.values() for v in vs]
+    n = len(all_v)
+    k = sum(all_v)
+    if c == 0 or n == 0:
+        return {"k": 0, "n": 0, "n_clusters": 0, "mean": 0.0, "ci95_lo": 0.0, "ci95_hi": 0.0}
+    rng = random.Random(seed)
+    c_sums = [sum(cluster_vals[ky]) for ky in keys]
+    c_lens = [len(cluster_vals[ky]) for ky in keys]
+    means: list[float] = []
+    for _ in range(n_boot):
+        sk = sn = 0
+        for _ in range(c):
+            idx = rng.randrange(c)
+            sk += c_sums[idx]
+            sn += c_lens[idx]
+        means.append(100.0 * sk / max(sn, 1))
+    means.sort()
+    return {
+        "k": k,
+        "n": n,
+        "n_clusters": c,
+        "mean": round(100.0 * k / n, 2),
+        "ci95_lo": round(means[int(0.025 * n_boot)], 2),
+        "ci95_hi": round(means[int(0.975 * n_boot)], 2),
+    }
+
+
+def cluster_perm_p(
+    a_by_cluster: dict[str, list[int]], b_by_cluster: dict[str, list[int]], n_perm: int = 10000, seed: int = 42
+) -> float:
+    """Two-sided cluster-level paired sign-flip permutation p-value."""
+    keys = sorted(set(a_by_cluster) & set(b_by_cluster))
+    diffs = [sum(a_by_cluster[k]) - sum(b_by_cluster[k]) for k in keys]
+    nz = [d for d in diffs if d != 0]
+    if not nz:
+        return 1.0
+    obs = abs(sum(nz))
+    rng = random.Random(seed)
+    ge = 0
+    for _ in range(n_perm):
+        s = sum(d if rng.getrandbits(1) else -d for d in nz)
+        if abs(s) >= obs:
+            ge += 1
+    return round((ge + 1) / (n_perm + 1), 6)
+
+
+def holm_bonferroni(pvals: dict[str, float]) -> dict[str, float]:
+    """Holm-Bonferroni step-down adjusted p-values."""
+    items = sorted(pvals.items(), key=lambda kv: kv[1])
+    m = len(items)
+    adj: dict[str, float] = {}
+    running_max = 0.0
+    for rank, (k, p) in enumerate(items):
+        val = min(1.0, p * (m - rank))
+        running_max = max(running_max, val)
+        adj[k] = round(running_max, 6)
+    return adj
 
 
 def exact_mcnemar(a_map: dict[str, bool], b_map: dict[str, bool]) -> dict[str, Any]:
@@ -398,12 +480,19 @@ def main() -> None:
     mem = json.loads((EVALS / "frontier_memorization_audit.json").read_text(encoding="utf-8"))
     sec = json.loads((EVALS / "security_audit_study.json").read_text(encoding="utf-8"))
 
-    # 1. Models entries
+    # 1. Models entries (including re-scored 1,481/1,481 baselines, BF Base, and strictly blind Rosetta-Repair!)
     for tag, sp_list in [
+        ("raw_ghidra", SPLITS_8),
+        ("sk2decompile_6.7b_full", SPLITS_8),
+        ("llm4decompile_6.7b_v2_full", SPLITS_8),
+        ("autodecompiler_6.7b_pscode_full", SPLITS_8),
+        ("base_plus_8bench_e35", SPLITS_8),
+        ("base_plus_8bench_e95", SPLITS_8),
+        ("base_plus_ood_e95", OOD_4),
         ("rosetta_v8_s45_8bench_e55", SPLITS_8),
         ("rosetta_v8_s45_8bench_e95", SPLITS_8),
-        ("base_plus_ood_e95", OOD_4),
         ("rosetta_v8_s45_8bench_repair3", SPLITS_8),
+        ("rosetta_v8_s45_8bench_repair3_blind", SPLITS_8),
     ]:
         if (EVALS / tag).exists() and all((EVALS / tag / f"{s}_records.jsonl").exists() for s in sp_list):
             pd["models"][tag] = summarize_model_splits(tag, anchor, sp_list)
@@ -465,10 +554,132 @@ def main() -> None:
 
     for tag, lbl in [
         ("base_plus_ood_e95", "Base (e=0.95, no RL)"),
-        ("rosetta_v8_s45_8bench_repair3", "Rosetta-Repair (blind 3-turn)"),
+        ("rosetta_v8_s45_8bench_repair3", "Rosetta-Repair (Track C 3-turn)"),
+        ("rosetta_v8_s45_8bench_repair3_blind", "Rosetta-Repair (blind 3-turn)"),
     ]:
         if tag in pd["models"]:
             pd["frontier_head_to_head"]["ood_454"][tag] = build_ood_fh_entry(tag, lbl, pd["models"][tag])
+
+    # Add problem/function-clustered 95% CIs across Track B (164 problems), OOD-454 (169 unique funcs), 8-Bench (494 unique funcs)
+    ds_clusters: dict[str, dict[str, str]] = {}
+    for sp, fn in SPLIT_DS_FILE.items():
+        p = DS_DIR / fn
+        if p.exists():
+            ds_clusters[sp] = {r["task_id"]: _func_cluster_key(r, sp) for r in load_jsonl(p)}
+
+    def _cluster_ci_for(tag: str, splits: list[str], key: str) -> dict[str, Any]:
+        cvals: dict[str, list[int]] = {}
+        for sp in splits:
+            rp = EVALS / tag / f"{sp}_records.jsonl"
+            if not rp.exists():
+                continue
+            cmap = ds_clusters.get(sp, {})
+            for r in load_jsonl(rp):
+                ck = cmap.get(r["task_id"], f"{sp}:{r['task_id']}")
+                cvals.setdefault(ck, []).append(1 if r["greedy"].get(key) else 0)
+        return cluster_boot_ci(cvals)
+
+    for tb_tag, tb_rec in pd["frontier_head_to_head"]["track_b"].items():
+        if (EVALS / tb_tag / "humaneval_track_b_records.jsonl").exists():
+            tb_rec["ci95_re_exe_clustered"] = _cluster_ci_for(tb_tag, ["humaneval_track_b"], "ship_passed")
+            tb_rec["ci95_fuzz_clustered"] = _cluster_ci_for(tb_tag, ["humaneval_track_b"], "fuzz_all_match")
+    for r in pd["v4_effort_scaling"]["track_b"]:
+        if r["tag"] in pd["frontier_head_to_head"]["track_b"]:
+            src = pd["frontier_head_to_head"]["track_b"][r["tag"]]
+            if "ci95_re_exe_clustered" in src:
+                r["ci95_re_exe_clustered"] = src["ci95_re_exe_clustered"]
+                r["ci95_fuzz_clustered"] = src["ci95_fuzz_clustered"]
+    for c_tag, c_rec in pd["v4_effort_scaling"]["controls"].items():
+        if (EVALS / c_tag / "humaneval_track_b_records.jsonl").exists():
+            c_rec["ci95_re_exe_clustered"] = _cluster_ci_for(c_tag, ["humaneval_track_b"], "ship_passed")
+            c_rec["ci95_fuzz_clustered"] = _cluster_ci_for(c_tag, ["humaneval_track_b"], "fuzz_all_match")
+    for ood_tag, ood_rec in pd["frontier_head_to_head"]["ood_454"].items():
+        if (EVALS / ood_tag / "realworld_cve_records.jsonl").exists():
+            ood_rec["ci95_clustered"] = _cluster_ci_for(ood_tag, OOD_4, "fuzz_all_match")
+
+    pd["stats"]["clustered_cis"] = {
+        "track_b_rosetta_e95_re": _cluster_ci_for("rosetta_v8_s45_track_b_e95", ["humaneval_track_b"], "ship_passed"),
+        "track_b_rosetta_e95_fuzz": _cluster_ci_for("rosetta_v8_s45_track_b_e95", ["humaneval_track_b"], "fuzz_all_match"),
+        "bench8_rosetta_e95": _cluster_ci_for("rosetta_v8_s45_8bench_e95", SPLITS_8, "fuzz_all_match"),
+        "ood_rosetta_e95": _cluster_ci_for("rosetta_v8_s45_8bench_e95", OOD_4, "fuzz_all_match"),
+    }
+    if (EVALS / "rosetta_v8_s45_8bench_repair3_blind" / "humaneval_fullabi_records.jsonl").exists():
+        pd["stats"]["clustered_cis"]["bench8_repair3_blind"] = _cluster_ci_for(
+            "rosetta_v8_s45_8bench_repair3_blind", SPLITS_8, "fuzz_all_match"
+        )
+        pd["stats"]["clustered_cis"]["ood_repair3_blind"] = _cluster_ci_for(
+            "rosetta_v8_s45_8bench_repair3_blind", OOD_4, "fuzz_all_match"
+        )
+
+    # Stage-by-stage ablation table (e=0.55 on Track B & OOD-454)
+    stage_rows = []
+    for s_label, tb_t, ood_t in [
+        ("Stage 0: v4 GSPO", "rosetta_plus_track_b_e55", "rosetta_plus_8bench_e55"),
+        ("Stage 1: Decomp-SDPO", "rosetta_sdpo_s60_track_b_e55", "rosetta_sdpo_s60_ood_e55"),
+        ("Ablation: v6 Pure RLVR (no SDPO)", "rosetta_v6_s30_track_b_e55", "rosetta_v6_s30_ood_e55"),
+        ("Stage 2: v7 KL-GSPO", "rosetta_v7_s15_track_b_e55", "rosetta_v7_s15_ood_e55"),
+        ("Stage 3: v8 KL-GSPO + Synth", "rosetta_v8_s45_track_b_e55", "rosetta_v8_s45_8bench_e55"),
+    ]:
+        if (EVALS / tb_t / "humaneval_track_b_records.jsonl").exists() and (EVALS / ood_t / "realworld_cve_records.jsonl").exists():
+            tb_m = summarize_track(tb_t, "humaneval_track_b", s_label, 0.55, True)
+            ood_m = summarize_model_splits(ood_t, anchor, OOD_4)
+            stage_rows.append({
+                "stage": s_label,
+                "tb_re_exe_pct": tb_m["re_exe_pct"],
+                "tb_fuzz_pct": tb_m["fuzz_pct"],
+                "tb_avg_tokens": tb_m["avg_tokens"],
+                "ood_fuzz_pct": ood_m["OOD_454"]["fuzz_pct"],
+                "ood_avg_tokens": ood_m["OOD_454"]["avg_tokens"],
+                "cp_ca_pct": ood_m["crash_parity"]["ca_pct"],
+                "rw_ca_pct": ood_m["realworld_cve"]["ca_pct"],
+            })
+    pd["stage_ablations_e55"] = stage_rows
+
+    # Independent cross-family Qwen3.8-27B judge & security audit
+    pd["judge_qwen38"] = {}
+    for jf in ("judge_qwen38_v8_vs_ghidra", "judge_qwen38_v8_vs_sk2"):
+        jp = EVALS / f"{jf}.json"
+        if jp.exists():
+            pd["judge_qwen38"][jf] = json.loads(jp.read_text(encoding="utf-8"))
+    if (EVALS / "security_audit_qwen38.json").exists():
+        pd["security_audit_qwen38"] = json.loads((EVALS / "security_audit_qwen38.json").read_text(encoding="utf-8"))
+
+    # Update base_mem_probe with verified rare multi-arg tuple count (2/57 = 3.51%)
+    if "base_mem_probe" in supp:
+        supp["base_mem_probe"]["rare_tuple_k"] = 2
+        supp["base_mem_probe"]["rare_tuple_n"] = 57
+        supp["base_mem_probe"]["rare_tuple_pct"] = 3.51
+
+    # Exact v8 non-zerocontam OOD-276 subset (RealWorld-CVE 96 + Crash-Parity 60 + ARM64-ExeBench/CP 120)
+    nz_arm_ids = {
+        r["task_id"]
+        for r in load_jsonl(DS_DIR / "eval_arm64_cross_isa.jsonl")
+        if r.get("source_slice") != "zerocontam_arm64"
+    }
+    def _ood276(tag: str) -> dict[str, Any] | None:
+        if not (EVALS / tag / "realworld_cve_records.jsonl").exists():
+            return None
+        k = n = 0
+        for sp in ("realworld_cve", "crash_parity", "arm64_cross_isa"):
+            for r in load_jsonl(EVALS / tag / f"{sp}_records.jsonl"):
+                if sp == "arm64_cross_isa" and r["task_id"] not in nz_arm_ids:
+                    continue
+                n += 1
+                if r["greedy"].get("fuzz_all_match"):
+                    k += 1
+        return {"k": k, "n": n, "pct": round(100.0 * k / max(n, 1), 2)}
+
+    supp["ood_276_non_zerocontam"] = {
+        t: v for t in (
+            "rosetta_v8_s45_8bench_e95",
+            "rosetta_v8_s45_8bench_e55",
+            "rosetta_v8_s45_8bench_repair3_blind",
+            "base_plus_ood_e95",
+            "omp_astra_ood_nosig_1shot",
+            "omp_opus55_ood_nosig_1shot",
+            "raw_ghidra",
+        ) if (v := _ood276(t)) is not None
+    }
 
     pd["v4_effort_scaling"]["track_a"] = list(es_ta_by_tag.values())
     pd["v4_effort_scaling"]["bench8"] = list(es_b8_by_tag.values())
@@ -563,6 +774,38 @@ def main() -> None:
     ood_v8_95 = load_bool_map("rosetta_v8_s45_8bench_e95", OOD_4, "fuzz_all_match")
     for ref in ("base_plus_ood_e95", "omp_astra_ood_nosig_1shot", "omp_opus55_ood_nosig_1shot", "rosetta_plus_8bench_e95"):
         v8_cmp["ood_454"][ref] = exact_mcnemar(ood_v8_95, load_bool_map(ref, OOD_4, "fuzz_all_match"))
+    if (EVALS / "base_plus_8bench_e35" / "realworld_cve_records.jsonl").exists():
+        v8_cmp["bench8"]["base_plus_8bench_e35"] = exact_mcnemar(
+            b8_v8_95, load_bool_map("base_plus_8bench_e35", SPLITS_8, "fuzz_all_match")
+        )
+    if (EVALS / "base_plus_8bench_e95" / "realworld_cve_records.jsonl").exists():
+        v8_cmp["bench8"]["base_plus_8bench_e95"] = exact_mcnemar(
+            b8_v8_95, load_bool_map("base_plus_8bench_e95", SPLITS_8, "fuzz_all_match")
+        )
+    if (EVALS / "rosetta_v8_s45_8bench_repair3_blind" / "realworld_cve_records.jsonl").exists():
+        v8_cmp["bench8"]["repair3_blind_vs_e55"] = exact_mcnemar(
+            load_bool_map("rosetta_v8_s45_8bench_repair3_blind", SPLITS_8, "fuzz_all_match"),
+            load_bool_map("rosetta_v8_s45_8bench_e55", SPLITS_8, "fuzz_all_match"),
+        )
+        v8_cmp["bench8"]["repair3_blind_vs_e95"] = exact_mcnemar(
+            load_bool_map("rosetta_v8_s45_8bench_repair3_blind", SPLITS_8, "fuzz_all_match"),
+            b8_v8_95,
+        )
+
+    # Holm-Bonferroni adjusted p-values across headline v8 comparisons
+    raw_ps = {
+        "tb_vs_base_e95_re": v8_cmp["track_b"]["base_plus_track_b_e95"]["re_exe"]["p_value"],
+        "tb_vs_base_e35_re": v8_cmp["track_b"]["base_plus_track_b_e35"]["re_exe"]["p_value"],
+        "ta_vs_sk2_re": v8_cmp["track_a"]["sk2decompile_6.7b_full"]["re_exe"]["p_value"],
+        "b8_vs_sk2": v8_cmp["bench8"]["sk2decompile_6.7b_full"]["p_value"],
+        "b8_vs_base_bf": v8_cmp["bench8"].get("base_plus_8bench_e35", v8_cmp["bench8"]["base_8bench_nosig_1shot_think8k"])["p_value"],
+        "ood_vs_base_e95": v8_cmp["ood_454"]["base_plus_ood_e95"]["p_value"],
+        "ood_vs_astra_raw": v8_cmp["ood_454"]["omp_astra_ood_nosig_1shot"]["p_value"],
+        "ood_vs_opus_raw": v8_cmp["ood_454"]["omp_opus55_ood_nosig_1shot"]["p_value"],
+        "b8_e55_v8_vs_v4": v8_cmp["bench8"]["rosetta_plus_8bench_e55_vs_v8_e55"]["p_value"],
+        "b8_e95_v8_vs_v4": v8_cmp["bench8"]["rosetta_plus_8bench_e95"]["p_value"],
+    }
+    v8_cmp["holm_bonferroni"] = holm_bonferroni(raw_ps)
     pd["stats"]["v8_comparisons"] = v8_cmp
 
     # Zero-v2-ancestor clean subset for v8

@@ -392,7 +392,7 @@ int func0(char *param_1) {
 """
     d2 = extract_binary_dictionary(synthetic_ghidra, rodata={"DAT_1": "2026-01-01"})
     assert "(" not in d2["chars"]  # 0x28 from in_FS_OFFSET + 0x28 MUST be ignored!
-    assert "03-11-2000" in d2["templates"]
+    assert "12-45-7890" in d2["templates"]
     assert "2026-01-01" in d2["strings"]
     assert {"A", "E", "I", "O", "U"}.issubset(d2["chars"])
     assert {"float", "int"}.issubset(d2["parser_hints"])
