@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="312pt" height="190pt" viewBox="0 0 312 190" font-family="IBM Plex Sans">
+<svg xmlns="http://www.w3.org/2000/svg" width="312pt" height="190pt" viewBox="0 0 312 190" font-family="Liberation Sans">
 <line x1="32" y1="158" x2="174" y2="158" stroke="#bdbdbd" stroke-width="0.6"/>
 <text x="28" y="160.17" font-size="6.2" fill="#6f6f6f" text-anchor="end">40%</text>
 <line x1="32" y1="133.67" x2="174" y2="133.67" stroke="#ebebeb" stroke-width="0.5"/>
@@ -59,8 +59,8 @@
 <circle cx="81.33" cy="46.12" r="2" fill="#c85200" stroke="#ffffff" stroke-width="0.5"/>
 <circle cx="124.67" cy="57.99" r="2" fill="#c85200" stroke="#ffffff" stroke-width="0.5"/>
 <circle cx="168" cy="44.63" r="2" fill="#c85200" stroke="#ffffff" stroke-width="0.5"/>
-<text x="42" y="21.34" font-size="6.2" fill="#c85200" font-family="IBM Plex Sans SmBld">-O0 peak: 93.9%</text>
-<text x="180" y="46.8" font-size="6.2"><tspan fill="#c85200" font-family="IBM Plex Sans SmBld">Rosetta (e = 0.95)</tspan><tspan fill="#6f6f6f">  86.6%</tspan></text>
+<text x="42" y="21.34" font-size="6.2" fill="#c85200" font-weight="bold">-O0 peak: 93.9%</text>
+<text x="180" y="46.8" font-size="6.2"><tspan fill="#c85200" font-weight="bold">Rosetta (e = 0.95)</tspan><tspan fill="#6f6f6f">  86.6%</tspan></text>
 <line x1="171" y1="60.96" x2="177.5" y2="57.4" stroke="#bdbdbd" stroke-width="0.5"/>
 <text x="180" y="59.57" font-size="6.2"><tspan fill="#c85200">Rosetta (e = 0.55)</tspan><tspan fill="#6f6f6f">  79.9%</tspan></text>
 <line x1="171" y1="62.44" x2="177.5" y2="66" stroke="#bdbdbd" stroke-width="0.5"/>

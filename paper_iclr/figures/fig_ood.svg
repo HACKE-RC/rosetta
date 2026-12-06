@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="468pt" height="181pt" viewBox="0 0 468 181" font-family="IBM Plex Sans">
+<svg xmlns="http://www.w3.org/2000/svg" width="468pt" height="181pt" viewBox="0 0 468 181" font-family="Liberation Sans">
 <circle cx="181.12" cy="6.89" r="2.72" fill="#c85200" stroke="none"/>
 <text x="187.62" y="9" font-size="6.2" fill="#3a3a3a">Rosetta (e = 0.95)</text>
 <path d="M249.16 4.49L252.16 9.74L246.16 9.74Z" fill="#3f3f3f" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
@@ -65,7 +65,7 @@
 <rect x="376.04" y="118.75" width="4.5" height="4.5" fill="#737373" stroke="#ffffff" stroke-width="0.5"/>
 <circle cx="370.32" cy="115" r="3.2" fill="#c85200" stroke="#ffffff" stroke-width="0.7"/>
 <text x="464" y="117.17" font-size="6.2" fill="#c85200" text-anchor="end">88.3%</text>
-<text x="84" y="147.38" font-size="6.8" fill="#1c1c1c" text-anchor="end" font-family="IBM Plex Sans SmBld">Pooled OOD-454</text>
+<text x="84" y="147.38" font-size="6.8" fill="#1c1c1c" text-anchor="end" font-weight="bold">Pooled OOD-454</text>
 <path d="M373.47 142.62L375.84 145L373.47 147.38L371.09 145Z" fill="#ffffff" stroke="#737373" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="367.17" cy="145" r="1.9" fill="#a8a8a8" stroke="none"/>
 <line x1="347.83" y1="139" x2="395.41" y2="139" stroke="#3f3f3f" stroke-width="0.6"/>
@@ -80,6 +80,6 @@
 <line x1="368.31" y1="142.8" x2="368.31" y2="147.2" stroke="#c85200" stroke-width="0.9"/>
 <line x1="399.76" y1="142.8" x2="399.76" y2="147.2" stroke="#c85200" stroke-width="0.9"/>
 <circle cx="385.01" cy="145" r="3.2" fill="#c85200" stroke="#ffffff" stroke-width="0.7"/>
-<text x="464" y="147.17" font-size="6.2" fill="#c85200" text-anchor="end" font-family="IBM Plex Sans SmBld">91.4%</text>
+<text x="464" y="147.17" font-size="6.2" fill="#c85200" text-anchor="end" font-weight="bold">91.4%</text>
 <text x="259" y="177" font-size="6.8" fill="#3a3a3a" text-anchor="middle">Strict fuzz-oracle match (%)</text>
 </svg>

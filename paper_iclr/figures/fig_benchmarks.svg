@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="468pt" height="201.5pt" viewBox="0 0 468 201.5" font-family="IBM Plex Sans">
+<svg xmlns="http://www.w3.org/2000/svg" width="468pt" height="201.5pt" viewBox="0 0 468 201.5" font-family="Liberation Sans">
 <circle cx="48.72" cy="5.89" r="2.4" fill="#a8a8a8" stroke="none"/>
 <text x="55.22" y="8" font-size="6.2" fill="#3a3a3a">Raw Ghidra</text>
 <rect x="95.63" y="3.73" width="4.32" height="4.32" fill="#3f3f3f" stroke="none"/>
@@ -94,7 +94,7 @@
 <path d="M415.65 143.38L418.53 146.25L415.65 149.12L412.78 146.25Z" fill="#005a96" stroke="#ffffff" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="394.98" cy="146.25" r="2.9" fill="#c85200" stroke="#ffffff" stroke-width="0.6"/>
 <text x="464" y="148.42" font-size="6.2" fill="#c85200" text-anchor="end">92.7</text>
-<text x="98" y="170.13" font-size="6.8" text-anchor="end"><tspan fill="#1c1c1c" font-family="IBM Plex Sans SmBld">Pooled</tspan><tspan fill="#6f6f6f">  1,481</tspan></text>
+<text x="98" y="170.13" font-size="6.8" text-anchor="end"><tspan fill="#1c1c1c" font-weight="bold">Pooled</tspan><tspan fill="#6f6f6f">  1,481</tspan></text>
 <line x1="253.55" y1="167.75" x2="386.16" y2="167.75" stroke="#d9d9d9" stroke-width="1"/>
 <circle cx="253.55" cy="165.35" r="2.3" fill="#a8a8a8" stroke="#ffffff" stroke-width="0.6"/>
 <rect x="253.57" y="168.26" width="3.78" height="3.78" fill="#3f3f3f" stroke="#ffffff" stroke-width="0.6"/>
@@ -102,6 +102,6 @@
 <circle cx="304.55" cy="167.75" r="2.3" fill="#005a96" stroke="#ffffff" stroke-width="0.6"/>
 <path d="M386.16 164.88L389.03 167.75L386.16 170.62L383.28 167.75Z" fill="#005a96" stroke="#ffffff" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="348.83" cy="167.75" r="2.9" fill="#c85200" stroke="#ffffff" stroke-width="0.6"/>
-<text x="464" y="169.92" font-size="6.2" fill="#c85200" text-anchor="end" font-family="IBM Plex Sans SmBld">81.1</text>
+<text x="464" y="169.92" font-size="6.2" fill="#c85200" text-anchor="end" font-weight="bold">81.1</text>
 <text x="265" y="195.5" font-size="6.8" fill="#3a3a3a" text-anchor="middle">Strict differential-fuzz exact match (%)</text>
 </svg>

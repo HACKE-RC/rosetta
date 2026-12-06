@@ -37,13 +37,10 @@ MEM = _load("runs/evals/frontier_memorization_audit.json")
 _SEC_Q38 = REPO / "runs/evals/security_audit_qwen38.json"
 SEC = _load("runs/evals/security_audit_qwen38.json") if _SEC_Q38.exists() else _load("runs/evals/security_audit_study.json")
 
-# IBM Plex Sans / IBM Plex Mono (SIL OFL 1.1), vendored in fonts/. Typst resolves SVG text from its
-# font book, so compile with `typst compile --font-path fonts PAPER.typ` (or install fonts/ system-wide).
-FONT = "IBM Plex Sans"
-MONO = "IBM Plex Mono"
-# Typst matches SVG fonts by their legacy family name (name ID 1), where Plex files every weight under its
-# own family; `font-weight` would fall back to Regular. Emphasis therefore switches family to SemiBold.
-BOLD_FAMILY = "IBM Plex Sans SmBld"
+# Classic Helvetica-compatible sans + clean monospace (zero dotted-zero clutter)
+FONT = "Liberation Sans"
+MONO = "Liberation Mono"
+BOLD_FAMILY = "Liberation Sans"
 
 # ── Palette ──────────────────────────────────────────────────────────────────
 INK = "#1c1c1c"        # primary text, emphasised labels
@@ -159,7 +156,7 @@ class Svg:
             self._knockout(x, y, text_width(s, size, bold, mono), size, anchor)
         tf = f"rotate({rotate:g} {float(x):.2f} {float(y):.2f})" if rotate is not None else None
         self.add(
-            f"<text {_attrs(x=float(x), y=float(y), font_size=float(size), fill=fill, text_anchor=anchor if anchor != 'start' else None, font_style='italic' if italic else None, font_family=MONO if mono else BOLD_FAMILY if bold else None, opacity=opacity, transform=tf)}"
+            f"<text {_attrs(x=float(x), y=float(y), font_size=float(size), fill=fill, text_anchor=anchor if anchor != 'start' else None, font_style='italic' if italic else None, font_weight='bold' if bold else None, font_family=MONO if mono else None, opacity=opacity, transform=tf)}"
             + f">{html.escape(s, quote=False)}</text>"
         )
 
@@ -172,7 +169,7 @@ class Svg:
         runs = []
         for s, st in parts:
             runs.append(
-                f"<tspan {_attrs(fill=st.get('fill', TEXT), font_family=MONO if st.get('mono') else BOLD_FAMILY if st.get('bold') else None, font_style='italic' if st.get('italic') else None)}>"
+                f"<tspan {_attrs(fill=st.get('fill', TEXT), font_family=MONO if st.get('mono') else None, font_weight='bold' if st.get('bold') else None, font_style='italic' if st.get('italic') else None)}>"
                 f"{html.escape(s, quote=False)}</tspan>"
             )
         self.add(

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="468pt" height="204pt" viewBox="0 0 468 204" font-family="IBM Plex Sans">
-<text x="6" y="9" font-size="7.6"><tspan fill="#1c1c1c" font-family="IBM Plex Sans SmBld">a</tspan><tspan fill="#1c1c1c">  HumanEval-Decompile</tspan></text>
+<svg xmlns="http://www.w3.org/2000/svg" width="468pt" height="204pt" viewBox="0 0 468 204" font-family="Liberation Sans">
+<text x="6" y="9" font-size="7.6"><tspan fill="#1c1c1c" font-weight="bold">a</tspan><tspan fill="#1c1c1c">  HumanEval-Decompile</tspan></text>
 <line x1="34" y1="167.67" x2="214" y2="167.67" stroke="#ebebeb" stroke-width="0.5"/>
 <text x="30" y="169.84" font-size="6.2" fill="#6f6f6f" text-anchor="end">50%</text>
 <line x1="34" y1="136" x2="214" y2="136" stroke="#ebebeb" stroke-width="0.5"/>
@@ -46,7 +46,7 @@
 <text x="140.01" y="92.73" font-size="6.2" text-anchor="middle"><tspan fill="#6f6f6f"></tspan><tspan fill="#005a96">77.0%</tspan></text>
 <rect x="181.99" y="82.41" width="21.59" height="6.51" fill="#ffffff" stroke="none"/>
 <text x="183.49" y="87.37" font-size="6.2"><tspan fill="#6f6f6f"></tspan><tspan fill="#005a96">78.2%</tspan></text>
-<text x="183.99" y="80.54" font-size="6.2" fill="#005a96" font-family="IBM Plex Sans SmBld">Track A</text>
+<text x="183.99" y="80.54" font-size="6.2" fill="#005a96" font-weight="bold">Track A</text>
 <polyline points="60.15,92.84 125.97,55.66 138.71,51.8 177.2,51.8" fill="none" stroke="#c85200" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="60.15" cy="92.84" r="2.3" fill="#c85200" stroke="#ffffff" stroke-width="0.6"/>
 <circle cx="125.97" cy="55.66" r="2.3" fill="#c85200" stroke="#ffffff" stroke-width="0.6"/>
@@ -60,8 +60,8 @@
 <text x="135.21" y="47.3" font-size="6.2" text-anchor="end"><tspan fill="#6f6f6f">e = 0.55  </tspan><tspan fill="#c85200">86.6%</tspan></text>
 <rect x="179.2" y="42.34" width="47.42" height="6.51" fill="#ffffff" stroke="none"/>
 <text x="180.7" y="47.3" font-size="6.2"><tspan fill="#6f6f6f">e = 0.95  </tspan><tspan fill="#c85200">86.6%</tspan></text>
-<text x="181.2" y="53.97" font-size="6.2" fill="#c85200" font-family="IBM Plex Sans SmBld">Track B</text>
-<text x="250" y="9" font-size="7.6"><tspan fill="#1c1c1c" font-family="IBM Plex Sans SmBld">b</tspan><tspan fill="#1c1c1c">  Eight benchmarks pooled (N = 1,481)</tspan></text>
+<text x="181.2" y="53.97" font-size="6.2" fill="#c85200" font-weight="bold">Track B</text>
+<text x="250" y="9" font-size="7.6"><tspan fill="#1c1c1c" font-weight="bold">b</tspan><tspan fill="#1c1c1c">  Eight benchmarks pooled (N = 1,481)</tspan></text>
 <line x1="278" y1="167.67" x2="458" y2="167.67" stroke="#ebebeb" stroke-width="0.5"/>
 <text x="274" y="169.84" font-size="6.2" fill="#6f6f6f" text-anchor="end">50%</text>
 <line x1="278" y1="136" x2="458" y2="136" stroke="#ebebeb" stroke-width="0.5"/>
@@ -104,7 +104,7 @@
 <text x="374.6" y="83.34" font-size="6.2"><tspan fill="#6f6f6f">e = 0.55  </tspan><tspan fill="#c85200">79.5%</tspan></text>
 <rect x="419.29" y="73.25" width="47.42" height="6.51" fill="#ffffff" stroke="none"/>
 <text x="420.79" y="78.21" font-size="6.2"><tspan fill="#6f6f6f">e = 0.95  </tspan><tspan fill="#c85200">81.1%</tspan></text>
-<text x="421.29" y="71.38" font-size="6.2" fill="#c85200" font-family="IBM Plex Sans SmBld">Blind</text>
+<text x="421.29" y="71.38" font-size="6.2" fill="#c85200" font-weight="bold">Blind</text>
 <path d="M389.38 36.48L392.38 39.48L389.38 42.48L386.38 39.48Z" fill="#005a96" stroke="#ffffff" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="346.28" y="29.52" width="86.19" height="6.51" fill="#ffffff" stroke="none"/>
 <text x="389.38" y="34.48" font-size="6.2" text-anchor="middle"><tspan fill="#005a96">Rosetta-Repair (blind)  </tspan><tspan fill="#005a96">90.5%</tspan></text>
