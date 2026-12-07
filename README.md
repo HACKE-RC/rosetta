@@ -1,6 +1,6 @@
 # Rosetta
 
-**Recompiles ≠ Preserves: Behaviour-Verified Reinforcement Learning for Faithful Blind Decompilation**
+**Reinforcement Learning for Binary Decompilation via Differential Execution**
 
 <p align="left">
   <a href="PAPER.pdf">Paper (PDF)</a>
@@ -160,7 +160,7 @@ rosetta/
 
 ```bibtex
 @misc{chandelkar2026rosetta,
-  title  = {Recompiles $\neq$ Preserves: Behaviour-Verified Reinforcement Learning for Faithful Blind Decompilation},
+  title  = {Rosetta: Reinforcement Learning for Binary Decompilation via Differential Execution},
   author = {Chandelkar, Rahul},
   year   = {2026},
   month  = dec,
