@@ -78,10 +78,12 @@ data/repair_humaneval_abi.py
 eval/eval_hf_local.py
 train/sft_warmstart.py
 
-# Keep only the 2 headline README figures tracked
+# Keep only the README figures tracked (scripts/make_readme_figures.py)
 figures/*
-!figures/v4_effort_and_frontier.png
-!figures/v4_memorization_and_pocs.png
+!figures/humaneval_tokens.png
+!figures/humaneval_tokens_dark.png
+!figures/ood454.png
+!figures/ood454_dark.png
 
 # Secrets & local environment files
 key.txt
