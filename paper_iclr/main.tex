@@ -17,7 +17,7 @@ Paper under double-blind review}
 \maketitle
 
 \begin{abstract}
-Large language models (LLMs) that refine decompiler output are commonly trained and evaluated on recompilability and sparse unit tests. We show that this proxy hides two severe failure modes: \emph{semantic divergence} on untested inputs and \emph{crash absence}, where models silently insert defensive bounds or null checks that erase real memory-safety and arithmetic vulnerabilities present in the binary. We present \textsc{Rosetta}, a rank-32 LoRA adapter on \texttt{Inkling-2-Mini} (26.4B parameters, 3.4B active) post-trained via a four-stage behaviour-verified reinforcement learning pipeline---Group Sequence Policy Optimization (GSPO), privileged-teacher Self-Distilled Policy Optimization (\textsc{Decomp-SDPO}), and KL-anchored GSPO---against a hardened four-gate differential execution verifier running both compilation and execution inside \texttt{bubblewrap} under AddressSanitizer and UndefinedBehaviorSanitizer. Every rollout is graded on byte-exact differential fuzzing, explicit \emph{Crash Parity}, behaviour-gated readability, and an AST anti-invention penalty. In a single blind pass (\texttt{pass@1}, zero ground-truth signature) on free Ghidra 12.2, \textsc{Rosetta} reaches \textbf{86.59\%} Re-exe (\textbf{83.54\%} strict fuzz; 164-problem clustered 95\% CI \textbf{[82.8\%, 89.9\%]}) on stripped HumanEval-Decompile Track~B---exceeding the untrained backbone under identical budget forcing (\textbf{76.83\%} at $e{=}0.35$, \textbf{72.87\%} at $e{=}0.95$; $p{=}1.40{\times}10^{-13}$) and published single-pass IDA Pro anchors including DeepSeek-V4 (\textbf{71.95\%}). Across an eight-benchmark suite of 1,481 compiled functions (494 unique underlying C functions), blind \textsc{Rosetta} reaches \textbf{81.09\%} strict fuzz exact match (vs.\ \textbf{73.19\%} budget-forced \texttt{Base}, $p{=}3.63{\times}10^{-18}$; \textbf{57.60\%} SK2Decompile-6.7B; and \textbf{57.12\%} Raw Ghidra). On 454 out-of-distribution functions (\textsc{OOD-454}, 169 unique functions), \textsc{Rosetta} achieves \textbf{91.41\%} ($+3.74$ pts over budget-forced \texttt{Base}, paired 169-function clustered 95\% CI \textbf{[$+0.66$, $+6.77$]}, $p_{\text{cluster}}{=}0.0190$), matching typedef-deduplicated GPT-6 Astra numerically (\textbf{91.41\%}, system-as-run) and trailing typedef-deduplicated Claude Opus~5.5 (\textbf{94.93\%}) while preserving \textbf{97.92\%} (47/48) of CVE-modeled crashes. Under an independent cross-family security auditor (\texttt{Qwen3.8-27B}) with symbolized \texttt{func0} stack-frame verification, \textsc{Rosetta} raises live ASan-verified PoC recovery from \textbf{23/108} (Raw Ghidra) and \textbf{56/108} (SK2Decompile-6.7B) to \textbf{78/108} (\textbf{72.2\%}, \textbf{91.6\%} F1). Finally, an optional strictly blind 3-turn counterexample-guided repair loop (\textsc{Rosetta-Repair}) on the same weights uses a disjoint 48-input symmetric-ASan binary probe to reach \textbf{90.48\%} on 8-Bench and \textbf{95.59\%} on OOD-454 without ground-truth signatures.
+Large language models (LLMs) that refine decompiler output are commonly trained and evaluated on recompilability and sparse unit tests. We show that this proxy hides two severe failure modes: \emph{semantic divergence} on untested inputs and \emph{crash absence}, where models silently insert defensive bounds or null checks that erase real memory-safety and arithmetic vulnerabilities present in the binary. We present \textsc{Rosetta}, a rank-32 LoRA adapter on \texttt{Inkling-2-Mini} (26.4B parameters, 3.4B active) post-trained via a four-stage behaviour-verified reinforcement learning pipeline---Group Sequence Policy Optimization (GSPO), privileged-teacher Self-Distilled Policy Optimization (\textsc{Decomp-SDPO}), and KL-anchored GSPO---against a hardened four-gate differential execution verifier running both compilation and execution inside \texttt{bubblewrap} under AddressSanitizer and UndefinedBehaviorSanitizer. Every rollout is graded on byte-exact differential fuzzing, explicit \emph{Crash Parity}, behaviour-gated readability, and an AST anti-invention penalty. In a single blind pass (\texttt{pass@1}, zero ground-truth signature) on free Ghidra 12.2, \textsc{Rosetta} reaches \textbf{86.59\%} Re-exe (\textbf{83.54\%} strict fuzz; 164-problem clustered 95\% CI \textbf{[82.8\%, 90.1\%]}) on stripped HumanEval-Decompile Track~B---exceeding the untrained backbone under identical budget forcing (\textbf{76.83\%} at $e{=}0.35$, \textbf{72.87\%} at $e{=}0.95$; $p{=}1.40{\times}10^{-13}$) and published single-pass IDA Pro anchors including DeepSeek-V4 (\textbf{71.95\%}). Across an eight-benchmark suite of 1,481 compiled functions (494 unique underlying C functions), blind \textsc{Rosetta} reaches \textbf{81.09\%} strict fuzz exact match (vs.\ \textbf{73.19\%} budget-forced \texttt{Base}, $p{=}3.63{\times}10^{-18}$; \textbf{57.60\%} SK2Decompile-6.7B; and \textbf{57.12\%} Raw Ghidra). On 454 out-of-distribution functions (\textsc{OOD-454}, 169 unique functions), \textsc{Rosetta} achieves \textbf{91.41\%} ($+3.74$ pts over budget-forced \texttt{Base}, paired 169-function clustered 95\% CI \textbf{[$+0.66$, $+6.77$]}, $p_{\text{cluster}}{=}0.0190$), matching typedef-deduplicated GPT-6 Astra numerically (\textbf{91.41\%}, system-as-run) and trailing typedef-deduplicated Claude Opus~5.5 (\textbf{94.93\%}) while preserving \textbf{97.92\%} (47/48) of CVE-modeled crashes. Under an independent cross-family security auditor (\texttt{Qwen3.8-27B}) with symbolized \texttt{func0} stack-frame verification, \textsc{Rosetta} raises live ASan-verified PoC recovery from \textbf{23/108} (Raw Ghidra) and \textbf{56/108} (SK2Decompile-6.7B) to \textbf{78/108} (\textbf{72.2\%}, \textbf{91.6\%} F1). Finally, an optional strictly blind 3-turn counterexample-guided repair loop (\textsc{Rosetta-Repair}) on the same weights uses a disjoint 48-input symmetric-ASan binary probe to reach \textbf{90.48\%} on 8-Bench and \textbf{95.59\%} on OOD-454 without ground-truth signatures.
 \end{abstract}
 
 \section{Introduction}
@@ -102,26 +102,26 @@ All cached 6.7B open baselines (\textsc{LLM4Decompile-6.7B}, \textsc{AutoDecompi
 System & Setup & Re-exe (\%) & Fuzz (\%) & -O0 & -O3 & AST-Read & Tok/fn \\
 \midrule
 \multicolumn{8}{l}{\textit{Published Single-Pass \& Multi-Turn Anchors (from respective papers)}} \\
-GPT-5.6 \citep{autodecompiler2026} & IDA Pro, 1-pass & 59.0 & --- & --- & --- & --- & --- \\
-AutoDecompiler-30B \citep{autodecompiler2026} & Ghidra, 3-turn & 61.9 & --- & --- & --- & --- & --- \\
+GPT-5.6 \citep{autodecompiler2026} & IDA Pro, 1-pass & 60.1 & --- & --- & --- & --- & --- \\
+AutoDecompiler-30B \citep{autodecompiler2026} & Ghidra, 3-turn & 64.1 & --- & --- & --- & --- & --- \\
 Codex \citep{autodecompiler2026} & Agent harness & 66.3 & --- & --- & --- & --- & --- \\
-SK2Decompile-6.7B \citep{sk2decompile2026} & IDA Pro, 1-pass & 67.4 & --- & --- & --- & --- & --- \\
-DeepSeek-V4 \citep{autodecompiler2026} & IDA Pro, 1-pass & 72.0 & --- & --- & --- & --- & --- \\
-DeepSeek-V4 + Harness \citep{autodecompiler2026} & IDA Pro, multi-turn & 93.8 & --- & --- & --- & --- & --- \\
+SK2Decompile-6.7B \citep{sk2decompile2026} & IDA Pro, 1-pass & 69.0 & --- & --- & --- & --- & --- \\
+DeepSeek-V4 \citep{autodecompiler2026} & IDA Pro, 1-pass & 71.95 & --- & --- & --- & --- & --- \\
+DeepSeek-V4 + Harness \citep{autodecompiler2026} & IDA Pro, multi-turn & 93.75 & --- & --- & --- & --- & --- \\
 \midrule
 \multicolumn{8}{l}{\textit{Local Open Baselines \& Controls (Free Ghidra, Blind pass@1, Full 656/656)}} \\
-Raw Ghidra (Track A / Track B) & Ghidra 12.2 & 28.7 / 49.9 & 36.0 / 66.0 & 45.7 & 18.3 & 27.5 & --- \\
-LLM4Decompile-6.7B (Q4) & Track A, 1-pass & 47.26 & 45.88 & 62.2 & 34.8 & 91.8 & --- \\
-SK2Decompile-6.7B (Q4) & Track A, 1-pass & 58.99 & 57.47 & 72.0 & 47.0 & 89.7 & --- \\
-Base ($e{=}0.95$, BF, no RL) & Track B, 1-pass & 72.87 & 75.61 & 83.5 & 65.2 & 87.9 & 14,402 \\
-Base ($e{=}0.35$, BF, no RL) & Track B, 1-pass & 76.83 & 76.68 & 86.6 & 70.1 & 87.5 & 5,423 \\
+Raw Ghidra (Track A / Track B) & Ghidra 12.2 & 28.7 / 49.9 & 36.0 / 66.0 & --- & --- & 27.5 & --- \\
+LLM4Decompile-6.7B (Q4) & Track A, 1-pass & 47.26 & 45.88 & --- & --- & \textbf{91.8} & --- \\
+SK2Decompile-6.7B (Q4) & Track A, 1-pass & 58.99 & 57.47 & --- & --- & 89.7 & --- \\
+Base ($e{=}0.95$, BF, no RL) & Track B, 1-pass & 72.87 & 75.61 & 80.5 & 63.4 & 56.6 & 14,402 \\
+Base ($e{=}0.35$, BF, no RL) & Track B, 1-pass & 76.83 & 77.74 & 87.2 & 73.2 & 63.4 & 5,423 \\
 \midrule
 \multicolumn{8}{l}{\textit{Ours (3.4B Active LoRA on Free Ghidra, Blind pass@1)}} \\
-\textsc{Rosetta-Fast} ($e{=}0.00$) & Track B, 1-pass & 73.63 & 69.05 & 85.4 & 61.6 & 89.6 & 315 \\
-\textsc{Rosetta} ($e{=}0.95$) & Track A, 1-pass & 78.20 & 74.09 & 86.6 & 68.3 & 86.5 & 9,508 \\
-\textsc{Rosetta} ($e{=}0.35$) & Track B, 1-pass & 85.37 & 80.79 & \textbf{93.3} & 78.7 & 89.1 & 2,048 \\
-\textsc{Rosetta} ($e{=}0.55$) & Track B, 1-pass & \textbf{86.59} & 81.40 & \textbf{93.3} & 80.5 & 89.2 & 2,942 \\
-\textsc{Rosetta} ($e{=}0.95$) & Track B, 1-pass & \textbf{86.59} & \textbf{83.54} & 92.7 & \textbf{82.3} & 88.9 & 8,783 \\
+\textsc{Rosetta-Fast} ($e{=}0.00$) & Track B, 1-pass & 73.63 & 69.05 & 89.6 & 63.4 & 83.0 & 315 \\
+\textsc{Rosetta} ($e{=}0.95$) & Track A, 1-pass & 78.20 & 74.09 & 88.4 & 69.5 & 83.6 & 9,508 \\
+\textsc{Rosetta} ($e{=}0.35$) & Track B, 1-pass & 85.37 & 81.55 & 93.3 & 79.3 & 85.5 & 2,048 \\
+\textsc{Rosetta} ($e{=}0.55$) & Track B, 1-pass & \textbf{86.59} & 81.40 & \textbf{93.9} & 79.9 & 85.6 & 2,942 \\
+\textsc{Rosetta} ($e{=}0.95$) & Track B, 1-pass & \textbf{86.59} & \textbf{83.54} & 92.7 & \textbf{86.6} & 85.9 & 8,783 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -163,18 +163,18 @@ Base ($e{=}0.35$, BF, no RL) & 63.6 & 72.0 & 58.5 & 81.5 & 91.5 & 90.0 & 87.8 & 
 \toprule
 System & CVE (96) & ZC (118) & CP (60) & ARM64 (180) & OOD-454 & Inv.\ Sym & Tok/fn \\
 \midrule
-Raw Ghidra 12.2 & 93.75 & 95.76 & 80.00 & 85.00 & 88.99 & 0 & --- \\
-Base ($e{=}0.95$, BF, no RL) & 88.54 & 90.68 & 78.33 & 88.33 & 87.67 & 3 & 8,325 \\
-\textsc{Rosetta} ($e{=}0.55$) & 88.54 & 94.92 & 81.67 & 90.00 & 89.87 & 3 & 1,412 \\
-\textsc{Rosetta} ($e{=}0.95$) & 92.71 & 95.76 & 83.33 & 90.56 & 91.41 & 3 & 4,673 \\
+Raw Ghidra 12.2 & 86.46 & 95.76 & 86.67 & 86.67 & 88.99 & 0 & --- \\
+Base ($e{=}0.95$, BF, no RL) & 86.46 & 92.37 & \textbf{91.67} & 83.89 & 87.67 & 13 & 11,048 \\
+\textsc{Rosetta} ($e{=}0.55$) & 88.54 & 91.53 & \textbf{91.67} & 88.89 & 89.87 & 6 & 1,412 \\
+\textsc{Rosetta} ($e{=}0.95$) & 92.71 & 95.76 & 90.00 & 88.33 & 91.41 & 3 & 6,704 \\
 \midrule
-GPT-6 Astra (raw / dedup) & 83.33 / 96.88 & 95.76 & 81.67 & 88.89 & 88.55 / 91.41 & \textbf{2} & 341 \\
-Claude Opus 5.5 (raw / dedup) & 40.62 / \textbf{97.92} & \textbf{97.46} & \textbf{85.00} & \textbf{95.00} & 82.82 / \textbf{94.93} & 3 & 329 \\
+GPT-6 Astra (raw / dedup) & 83.33 / 96.88 & 92.37 & 85.00 & 90.00 & 88.55 / 91.41 & \textbf{2} & 452 \\
+Claude Opus 5.5 (raw / dedup) & 40.62 / \textbf{97.92} & \textbf{97.46} & \textbf{91.67} & \textbf{92.78} & 82.82 / \textbf{94.93} & 3 & 488 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-On the full 1,481-function suite (Table~\ref{tab:8bench}), blind \textsc{Rosetta} ($e{=}0.95$) reaches \textbf{81.09\%} strict fuzz exact match (494-function clustered 95\% CI [78.0\%, 83.9\%]), beating budget-forced \texttt{Base} ($e{=}0.35$, 73.19\%) by $+7.90$ pts ($p{=}3.63{\times}10^{-18}$, Holm-adjusted $p{<}10^{-17}$) and SK2Decompile-6.7B (57.60\%) by $+23.49$ pts ($p{<}10^{-60}$). Strictly blind 3-turn \textsc{Rosetta-Repair} reaches \textbf{90.48\%} (1,340/1,481; clustered CI [88.3\%, 92.6\%]; $+11.01$ pts over Turn~1 $e{=}0.55$, $p{=}2.10{\times}10^{-43}$) at 3,555 avg tokens, and \textbf{95.59\%} (434/454) on OOD-454 (\textbf{97.92\%} on RealWorld-CVE with \textbf{100.0\%} Crash Parity and \textbf{0.0\%} Crash Absence). On OOD-454 (Table~\ref{tab:ood}), \textsc{Rosetta} (91.41\%) beats \texttt{Base} ($+3.74$ pts, paired 169-function clustered 95\% CI [$+0.66$, $+6.77$], $p_{\text{cluster}}{=}0.0190$; task-level McNemar $p{=}0.0095$) and Raw Ghidra (88.99\%, while raising AST-Read from 28.0 to 89.1). Against frontier APIs, \textsc{Rosetta} leads raw Opus~5.5 ($+8.59$ pts, clustered 95\% CI [$+3.03$, $+14.16$], $p_{\text{cluster}}{=}0.0038$) and sits $+2.86$ pts above raw Astra (clustered 95\% CI [$-0.66$, $+6.32$], $p_{\text{cluster}}{=}0.145$, n.s.); after typedef deduplication, \textsc{Rosetta} matches Astra numerically (91.41\% vs.\ 91.41\%; no statistically detectable difference, which does not establish equivalence) and trails Opus~5.5 (94.93\%, $p{=}0.0052$). Because \textsc{Rosetta} uses $13.7$--$28.3{\times}$ more output tokens than the frontier APIs' \texttt{medium}-thinking outputs, this head-to-head is a comparison of systems as run rather than token-matched backbones. Notably, after fixing C99 \texttt{INT*\_C}/\texttt{UINT*\_C} and local \texttt{\#define} handling in our AST counter, both frontier APIs and \textsc{Rosetta} exhibit \textbf{0 invented callees} on OOD-454 (total invented symbols: Astra 2, Opus 3, \textsc{Rosetta} 3).
+On the full 1,481-function suite (Table~\ref{tab:8bench}), blind \textsc{Rosetta} ($e{=}0.95$) reaches \textbf{81.09\%} strict fuzz exact match (494-function clustered 95\% CI [78.0\%, 83.9\%]), beating budget-forced \texttt{Base} ($e{=}0.35$, 73.19\%) by $+7.90$ pts ($p{=}3.63{\times}10^{-18}$, Holm-adjusted $p{<}10^{-17}$) and SK2Decompile-6.7B (57.60\%) by $+23.49$ pts ($p{<}10^{-60}$). Strictly blind 3-turn \textsc{Rosetta-Repair} reaches \textbf{90.48\%} (1,340/1,481; clustered CI [88.3\%, 92.6\%]; $+11.01$ pts over Turn~1 $e{=}0.55$, $p{=}2.10{\times}10^{-43}$) at 3,555 avg tokens, and \textbf{95.59\%} (434/454) on OOD-454 (\textbf{97.92\%} on RealWorld-CVE with \textbf{100.0\%} Crash Parity and \textbf{0.0\%} Crash Absence). On OOD-454 (Table~\ref{tab:ood}), \textsc{Rosetta} (91.41\%) beats \texttt{Base} ($+3.74$ pts, paired 169-function clustered 95\% CI [$+0.66$, $+6.77$], $p_{\text{cluster}}{=}0.0190$; task-level McNemar $p{=}0.0095$) and Raw Ghidra (88.99\%, while raising AST-Read from 24.9 to 87.9). Against frontier APIs, \textsc{Rosetta} leads raw Opus~5.5 ($+8.59$ pts, clustered 95\% CI [$+3.03$, $+14.16$], $p_{\text{cluster}}{=}0.0038$) and sits $+2.86$ pts above raw Astra (clustered 95\% CI [$-0.66$, $+6.32$], $p_{\text{cluster}}{=}0.145$, n.s.); after typedef deduplication, \textsc{Rosetta} matches Astra numerically (91.41\% vs.\ 91.41\%; no statistically detectable difference, which does not establish equivalence) and trails Opus~5.5 (94.93\%, $p{=}0.0052$). Because \textsc{Rosetta} uses $13.7$--$28.3{\times}$ more output tokens than the frontier APIs' \texttt{medium}-thinking outputs, this head-to-head is a comparison of systems as run rather than token-matched backbones. Notably, after fixing C99 \texttt{INT*\_C}/\texttt{UINT*\_C} and local \texttt{\#define} handling in our AST counter, both frontier APIs and \textsc{Rosetta} exhibit \textbf{0 invented callees} on OOD-454 (total invented symbols: Astra 2, Opus 3, \textsc{Rosetta} 3).
 
 \paragraph{HumanEval Memorization Probe.}
 On stripped \texttt{-O0} HumanEval binaries (164 functions, 57 rare multi-argument tuples), Claude Opus~5.5 reproduces original parameter-name tuples on \textbf{81.1\%} of functions and \textbf{71.9\%} (41/57) of rare tuples (scoring 99.85\% on Track~B). By contrast, GPT-6 Astra reproduces only 10.4\% / 3.5\% (2/57) yet still scores 96.65\% on Track~B, while \textsc{Rosetta} reproduces 22.6\% / 5.3\% (3/57) and \texttt{Base} reproduces 14.0\% / 3.5\% (2/57). Thus public HumanEval conflates pretraining exposure with decompilation skill, motivating OOD-454.
@@ -282,6 +282,6 @@ Stage 3: \texttt{rl\_v8\_he\_sota\_s60} (KL-GSPO + 849 Synth) & 60 & 10,216 & 3,
 
 \section{Clustered Confidence Intervals and Holm-Bonferroni Significance}
 \label{app:stats}
-All headline 95\% CIs resample unique underlying functions/problems with replacement ($B{=}2{,}000$: 164 HumanEval problems, 169 OOD-454 unique functions, 494 eight-benchmark unique functions), and all pairwise McNemar $p$-values are adjusted via the Holm-Bonferroni step-down procedure \citep{holm1979}.
+All headline 95\% CIs resample unique underlying functions/problems with replacement ($B{=}5{,}000$: 164 HumanEval problems, 169 OOD-454 unique functions, 494 eight-benchmark unique functions), paired difference CIs and cluster-level sign-flip permutation $p$-values ($20{,}000$ permutations) account for multi-build correlation, and all pairwise McNemar $p$-values are adjusted via the Holm-Bonferroni step-down procedure \citep{holm1979}.
 
 \end{document}

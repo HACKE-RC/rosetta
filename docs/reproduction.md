@@ -166,5 +166,5 @@ PYTHONPATH=. .venv/bin/python scripts/export_weights.py \
 PYTHONPATH=. .venv/bin/python scripts/sync_v8_paper_data.py
 PYTHONPATH=. .venv/bin/python scripts/paper_figures/build.py
 PYTHONPATH=. .venv/bin/python scripts/make_plots.py
-typst compile --font-path fonts PAPER.typ PAPER.pdf
+.venv/bin/python -c 'import typst; typst.compile("PAPER.typ", output="PAPER.pdf")'
 ```

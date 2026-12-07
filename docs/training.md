@@ -1,6 +1,6 @@
 # Training Corpus, Binary Features, and RL Setup
 
-All v4 models are trained at **`$0` RL GPU cost** using Tinker's free PEFT tier (`thinkingmachines/Inkling-2-Mini:peft:65536:free`, 3.4B active MoE parameters, LoRA rank `r = 32`).
+All `Rosetta` and `Rosetta-Fast` adapters are LoRA-rank-32 checkpoints on `thinkingmachines/Inkling-2-Mini` (`26.4B` total / `3.4B` active MoE parameters) trained on Tinker's free PEFT beta tier (`$0` GPU charge; exact multi-stage compute is `65.44M` thinking rollout tokens across Stages 0–3, or `69.81M` total rollout tokens including `Rosetta-Fast`). `Rosetta-Repair` is an inference-time strictly blind 3-turn CEGAR loop running on the **exact same flagship `Rosetta` weights** (`rl_v8_he_sota_s60_best_s0045`).
 
 ## 1. Unified 5-Layer Leak-Free Corpus (`datasets_built/train_rl_v4.jsonl`)
 
@@ -47,24 +47,24 @@ During v4 RL training, each sampled rollout randomly applies regime augmentation
 - `hard_boost = True`: Upweights harder `-O2/-O3` and rich-ABI tasks during batch sampling.
 - `adv_fuzz_every = 20`: Periodically refreshes adversarial fuzz inputs every 20 steps.
 
-## 4. Model Training Runs & Hyperparameters
+## 4. Stage-0 GSPO Hyperparameters (`Rosetta` Stage 0 & `Rosetta-Fast`)
 
-All v4 runs warm-start from `Rosetta-Repair` (`cegar_rl_v3_warm_s50_final_state`) and optimize the composite behavioral verifier reward via **GSPO** (`loss_fn = "gspo"`, LoRA `rank = 32`, cosine LR decay to `0.2x` peak).
+Stage-0 runs warm-start from an earlier clean-v3 precursor (`cegar_rl_v3_warm_s50_final_state`, trained on `4,381` zero-overlap v3 tasks; note that released `Rosetta-Repair` does **not** use separate v3 weights and instead runs directly on the final Stage-3 `Rosetta` weights) and optimize the composite behavioral verifier reward via **GSPO** (`loss_fn = "gspo"`, LoRA `rank = 32`, cosine LR decay to `0.2x` peak).
 
-| Parameter | `Rosetta` (`rl_v4_think_s100`) | `Rosetta-Fast` (`rl_v4_direct_s140`) | `Rosetta-Repair` (`cegar_rl_v3_warm_s50`, v3) |
-| --- | --- | --- | --- |
-| Base model | `Inkling-2-Mini:peft:65536:free` | `Inkling-2-Mini:peft:65536:free` | `Inkling-2-Mini:peft:65536:free` |
-| Init checkpoint | `cegar_rl_v3_warm_s50_final_state` | `cegar_rl_v3_warm_s50_final_state` | `rl_v3_warm_s160_final_state` |
-| Training corpus | `train_rl_v4.jsonl` (5,059) | `train_rl_v4.jsonl` (5,059) | `train_rl_v3.jsonl` (4,381) |
-| RL objective | GSPO (`loss_fn=gspo`) | GSPO (`loss_fn=gspo`) | Joint 2-turn CEGAR GSPO |
-| LoRA rank | 32 | 32 | 32 |
-| Learning rate | `2e-5` (cosine, `min_lr_ratio=0.2`) | `2e-5` (cosine, `min_lr_ratio=0.2`) | `1.5e-5` (cosine) |
-| Batch × Group size | `12 × 8` (`96` rollouts/step) | `16 × 8` (`128` rollouts/step) | `t1=8`, `batch=10 × 6` |
-| Steps trained | `100` (best selected: **Step 60**) | `140` (best selected: **Step 40**) | `50` (final: **Step 50**) |
-| Thinking / Effort | `thinking_mode=True`, `effort=0.35` | `thinking_mode=False`, `effort=0.0` | `thinking_mode=False`, `effort=0.0` |
-| Max generation tokens | `4,096` (`think_len_penalty=0.06`) | `1,600` (`think_len_penalty=0.0`) | `1,400` T1 / `1,800` T2 |
-| Sampling temperature | `0.7` | `1.0` | `0.7` |
-| Seed | `42` | `77` | `123` |
+| Parameter | `Rosetta` Stage 0 (`rl_v4_think_s100`) | `Rosetta-Fast` (`rl_v4_direct_s140`) |
+| --- | --- | --- |
+| Base model | `Inkling-2-Mini:peft:65536:free` | `Inkling-2-Mini:peft:65536:free` |
+| Init checkpoint | `cegar_rl_v3_warm_s50_final_state` | `cegar_rl_v3_warm_s50_final_state` |
+| Training corpus | `train_rl_v4.jsonl` (5,059) | `train_rl_v4.jsonl` (5,059) |
+| RL objective | GSPO (`loss_fn=gspo`) | GSPO (`loss_fn=gspo`) |
+| LoRA rank | 32 | 32 |
+| Learning rate | `2e-5` (cosine, `min_lr_ratio=0.2`) | `2e-5` (cosine, `min_lr_ratio=0.2`) |
+| Batch × Group size | `12 × 8` (`96` rollouts/step) | `16 × 8` (`128` rollouts/step) |
+| Steps trained | `100` (`8.44M` tok; dev peak: **Step 60**) | `140` (`4.37M` tok; dev peak: **Step 40**) |
+| Thinking / Effort | `thinking_mode=True`, `effort=0.35` | `thinking_mode=False`, `effort=0.0` |
+| Max generation tokens | `4,096` (`think_len_penalty=0.06`) | `1,600` (`think_len_penalty=0.0`) |
+| Sampling temperature | `0.7` | `1.0` |
+| Seed | `42` | `77` |
 
 ## 5. Dev Convergence (64-Task Held-Out Subset, Blind + Sig Combined Selection)
 
@@ -99,7 +99,7 @@ Starting strictly from `Rosetta+` v4 (`rl_v4_think_s100_final_state`) with **`tr
    - Warm-started from `Decomp-SDPO s60` with a variance-reduced per-token KL leash (`--kl_coef 0.04`) anchored to frozen `Rosetta+` v4 (`rl_v4_think_s100_best_s0060`), calm `lr=6e-6`, `num_substeps=1` (`0.0%` GSPO clipping), DAPO dynamic top-up (`--dynamic_resample --target_active_groups 12`), and the 52-input `--v5_hard_oracle`.
    - Halved paired OOD-454 forgetting (`+25 / -13` vs. `v4`) and lifted OOD-454 `e=0.55` to **`90.75%`** (`412/454`, `+2.64 pts`).
 3. **Stage 3 — Capability-Targeted Leak-Free Corpus + Length-Calibrated KL-GSPO (`rl_v8_he_sota_s60`, best: Step 45):**
-   - **Disclosure of domain targeting:** Forensic error-bucket analysis of `v4`–`v7` revealed a `3×–7×` structural underrepresentation between `train_rl_v4.jsonl` and HumanEval/MBPP (long `≥2,500`-char Ghidra functions, `.rodata` lookup tables, `malloc`/`realloc` builders, complex `goto` CFGs, `char **` ABIs). We generated `170` fresh standalone C functions (`data/synth_v8_he_targeted.py`), verified `170/170` ASan/UBSan + entropy clean, enriched training corpora with realistic text/punctuation seeds, and decompiled across `O0–O3` (`x86_64`) + `O0/O2` (`aarch64`) via Ghidra 12.2 (`data/build_v8_corpus.py`), adding **`849` rows** (`train_rl_v8.jsonl`: **`5,908` total**).
+   - **Disclosure of domain targeting:** Forensic error-bucket analysis of `v4`–`v7` on HumanEval (Track B / FullABI) and MBPP revealed a `3×–7×` structural underrepresentation between `train_rl_v4.jsonl` and HumanEval/MBPP (long `≥2,500`-char Ghidra functions, `.rodata` lookup tables, `malloc`/`realloc` builders, complex `goto` CFGs, `char **` ABIs), whereas all four OOD-454 splits (`RealWorld-CVE`, `Zero-Contam`, `Crash-Parity`, `ARM64`), `GitHub-2025`, and `ExeBench` were untouched during Stage-3 corpus design. We generated `170` fresh standalone C functions (`data/synth_v8_he_targeted.py`), verified `170/170` ASan/UBSan + entropy clean, enriched training corpora with realistic text/punctuation seeds, and decompiled across `O0–O3` (`x86_64`) + `O0/O2` (`aarch64`) via Ghidra 12.2 (`data/build_v8_corpus.py`), adding **`849` rows** (`train_rl_v8.jsonl`: **`5,908` total**).
    - **5-Layer Anti-Leakage Audit ([`datasets_built/v8_leakage_audit.json`](../datasets_built/v8_leakage_audit.json)):** `0` task-ID, `0` exact-ref, `0` exact-Ghidra, and `0` 5-gram shingle (`≥ 0.70`) overlaps across all 10 `eval_*.jsonl` files (max Jaccard: **`0.2857`** on the 849 added tasks, **`0.6825`** across the full 5,908-task corpus; verdict: **`CLEAN_ZERO_OVERLAP`**).
    - **Length & high-effort calibration:** Trained from `v7 s15` with `--kl_coef 0.035` anchored to `v4`, `--concise_bonus 0.08`, `--bf_penalty 0.10`, `--rodata_drop_prob 0.02`, `--asm_prob 0.65`, and `--effort_choices 0.35,0.55,0.75,0.95` (`lr=8e-6`, `60` steps, best: Step 45, `0.8822` dev combined / `85.94%` blind dev match).
    - **Exported PEFT adapter:** Permanently pinned on Tinker (`tinker://3671803f-32df-5432-8c25-305a416d423a:train:0/external_weights/rosetta_v8_s45_ext`) and exported locally to `exported_adapter_rosetta_v8/` (`434` SafeTensors tensors, `1,415.75 MB`).

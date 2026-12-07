@@ -35,23 +35,27 @@ runs/
 *.parquet
 node_modules/
 
-# Paper build sources, large generated JSONs, and redundant root drafts (keep clean docs/ + README)
-PAPER.pdf
-PAPER.typ
-PAPER.md
-BLOG.md
-MODEL_CARD.md
-DATASET_CARD.md
-ARTIFACTS.md
-artifacts_r2_manifest.json
-references.bib
-paper_data.json
+# Paper build sources, large generated JSONs, and redundant root drafts (keep PAPER.pdf, clean docs/ + README)
+/PAPER.typ
+/PAPER.md
+/BLOG.md
+/MODEL_CARD.md
+/DATASET_CARD.md
+/ARTIFACTS.md
+/artifacts_r2_manifest.json
+/references.bib
+/paper_data.json
 
-# Website, HuggingFace upload staging, and internal infra templates
+# Website, HuggingFace upload staging, local fonts/scratch, and internal infra templates
 site/
 blog/
 hf_cards/
 e2b_template/
+fonts/
+.agents/
+skills-lock.json
+handoff.md
+docs/rosetta-access.md
 
 # Internal orchestration & ad-hoc runner scripts
 scripts/collect_boat_survivors.py
@@ -70,9 +74,11 @@ figures/*
 
 # Secrets & local environment files
 key.txt
+*token*.txt
 .env
 .env.*
 *.key
 *.pem
 agent.txt
 .DS_Store
+.ruff_cache/

@@ -182,20 +182,20 @@ def build_pareto() -> None:
         x, y = xy[-1]
         s.text(x + 4, y + FS_TICK * 0.35, name, size=FS_TICK, fill=color, bold=True)
 
-    def reference(sx: Log, px: float, v: float, text: str, below: bool, align_right: bool = False) -> None:
+    def reference(sx: Log, px: float, v: float, text: str, below: bool, align_right: bool = False, x_offset: float = 2.0) -> None:
         y = sy(v)
         s.line(px, y, px + pw, y, stroke=GRAY3, width=0.6, dash="2 1.6")
-        tx = px + pw - 2 if align_right else px + 2
+        tx = px + pw - 2 if align_right else px + x_offset
         anc = "end" if align_right else "start"
         s.spans(tx, y + (8.0 if below else -3.0), [(text, {"fill": MUTED}), (f"  {v:.1f}%", {"fill": GRAY3})],
                 size=FS_TICK, anchor=anc, halo=True)
 
     # a: HumanEval-Decompile, re-executability
     sxa = frame(pa, "a", "HumanEval-Decompile", "Re-executability (%)")
-    # Place DeepSeek-V4 label right-aligned below line so blue Track A line never intersects it
-    reference(sxa, pa, float(ds_v4["re_exe_pct"]), "DeepSeek-V4 (IDA Pro)", below=True, align_right=True)
+    # Place DeepSeek-V4 label in open mid span (x ~ 1.2K..3.8K) below 72.0% line, clear of both curves and Base
+    reference(sxa, pa, float(ds_v4["re_exe_pct"]), "DeepSeek-V4", below=True, align_right=False, x_offset=64.0)
     for lbl_b, rec_b, where_b in [
-        ("Base e = 0.35", base_tb_lo, "lr"),
+        ("Base e = 0.35", base_tb_lo, "b"),
         ("Base e = 0.95", base_tb_hi, "b"),
     ]:
         xb, yb = sxa(float(rec_b["avg_tokens"])), sy(float(rec_b["re_exe_pct"]))
@@ -203,8 +203,8 @@ def build_pareto() -> None:
         label(xb, yb, where_b, [(f"{lbl_b}  ", {"fill": MUTED}), (f"{rec_b['re_exe_pct']:.1f}%", {"fill": GRAY3})])
     ladder(sxa, [
         (ta["v4_direct_s40_track_a_nosig_1shot"], "lr", "", False),
-        (ta["rosetta_v8_s45_8bench_e55"], "b", "", False),
-        (ta["rosetta_v8_s45_8bench_e95"], "lr", "", False),
+        (ta["rosetta_v8_s45_8bench_e55"], "ul", "", False),
+        (ta["rosetta_v8_s45_8bench_e95"], "u", "", False),
     ], "re_exe_pct", BLUE, "3 2", "Track A")
     ladder(sxa, [
         (tb["v4_direct_s40_track_b_nosig_1shot"], "ur", "", True),

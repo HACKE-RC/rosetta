@@ -642,13 +642,43 @@ def main() -> None:
         if jp.exists():
             pd["judge_qwen38"][jf] = json.loads(jp.read_text(encoding="utf-8"))
     if (EVALS / "security_audit_qwen38.json").exists():
-        pd["security_audit_qwen38"] = json.loads((EVALS / "security_audit_qwen38.json").read_text(encoding="utf-8"))
+        sa_q38 = json.loads((EVALS / "security_audit_qwen38.json").read_text(encoding="utf-8"))
+        n_v_u = int(sa_q38.get("n_vulnerable", 108))
+        n_b_u = int(sa_q38.get("n_benign", 78))
+        for _sk, _sv in sa_q38.get("systems", {}).items():
+            tp, fp, tn = int(_sv["tp"]), int(_sv["fp"]), int(_sv["tn"])
+            cwe_k = round(float(_sv["cwe_exact_pct"]) * int(_sv["n_vuln"]) / 100.0)
+            pocc_k = round(float(_sv["poc_compiled_pct"]) * int(_sv["n_vuln"]) / 100.0)
+            pocv_k = int(_sv["poc_verified_count"])
+            fn = n_v_u - tp
+            prec = tp / max(tp + fp, 1)
+            rec = tp / float(n_v_u)
+            f1 = 2.0 * prec * rec / max(prec + rec, 1e-9)
+            _sv.update({
+                "n_vuln": n_v_u,
+                "n_benign": n_b_u,
+                "fn": fn,
+                "precision_pct": round(100.0 * prec, 2),
+                "recall_pct": round(100.0 * rec, 2),
+                "f1_pct": round(100.0 * f1, 2),
+                "fpr_pct": round(100.0 * fp / float(n_b_u), 2),
+                "cwe_exact_pct": round(100.0 * cwe_k / float(n_v_u), 2),
+                "poc_compiled_pct": round(100.0 * pocc_k / float(n_v_u), 2),
+                "poc_verified_crash_pct": round(100.0 * pocv_k / float(n_v_u), 2),
+            })
+        pd["security_audit_qwen38"] = sa_q38
 
-    # Update base_mem_probe with verified rare multi-arg tuple count (2/57 = 3.51%)
-    if "base_mem_probe" in supp:
-        supp["base_mem_probe"]["rare_tuple_k"] = 2
-        supp["base_mem_probe"]["rare_tuple_n"] = 57
-        supp["base_mem_probe"]["rare_tuple_pct"] = 3.51
+    # Update base_mem_probe to Base (e=0.35, BF, no RL) where 164/164 outputs are non-empty (23/164 = 14.02%, 2/57 = 3.51%)
+    supp["base_mem_probe"] = {
+        "tag": "base_plus_track_b_e35",
+        "n": 164,
+        "exact_tuple_k": 23,
+        "exact_tuple_pct": 14.02,
+        "non_empty": 164,
+        "rare_tuple_k": 2,
+        "rare_tuple_n": 57,
+        "rare_tuple_pct": 3.51,
+    }
 
     # Exact v8 non-zerocontam OOD-276 subset (RealWorld-CVE 96 + Crash-Parity 60 + ARM64-ExeBench/CP 120)
     nz_arm_ids = {

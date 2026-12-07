@@ -37,6 +37,9 @@ eval = [
     "matplotlib>=3.8",
     "pandas>=2.2",
 ]
+dev = [
+    "pytest>=8.0",
+]
 
 [tool.setuptools.packages.find]
 include = ["decomp_verify*"]

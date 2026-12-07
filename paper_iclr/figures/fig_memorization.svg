@@ -32,14 +32,14 @@
 <text x="172.15" y="63.67" font-size="6.2" fill="#6f6f6f">21.3%</text>
 <rect x="121.35" y="65.4" width="3.92" height="5.4" rx="0.8" fill="#005a96" stroke="none"/>
 <text x="128.27" y="70.27" font-size="6.2" fill="#005a96">1.8%</text>
-<text x="115.35" y="85.58" font-size="6.8" fill="#3a3a3a" text-anchor="end">GPT-6 Astra (thinking: medium)</text>
-<rect x="121.35" y="77.2" width="23.23" height="5.4" rx="0.8" fill="#d6d6d6" stroke="none"/>
-<text x="147.58" y="82.07" font-size="6.2" fill="#6f6f6f">10.4%</text>
+<text x="115.35" y="85.58" font-size="6.8" fill="#3a3a3a" text-anchor="end">Base (e = 0.35, no RL)</text>
+<rect x="121.35" y="77.2" width="31.4" height="5.4" rx="0.8" fill="#d6d6d6" stroke="none"/>
+<text x="155.75" y="82.07" font-size="6.2" fill="#6f6f6f">14.0%</text>
 <rect x="121.35" y="83.8" width="7.86" height="5.4" rx="0.8" fill="#737373" stroke="none"/>
 <text x="132.21" y="88.67" font-size="6.2" fill="#6f6f6f">3.5%</text>
-<text x="115.35" y="103.98" font-size="6.8" fill="#3a3a3a" text-anchor="end">Base (e = 0.35, no RL)</text>
-<rect x="121.35" y="95.6" width="20.5" height="5.4" rx="0.8" fill="#d6d6d6" stroke="none"/>
-<text x="144.85" y="100.47" font-size="6.2" fill="#6f6f6f">9.2%</text>
+<text x="115.35" y="103.98" font-size="6.8" fill="#3a3a3a" text-anchor="end">GPT-6 Astra (thinking: medium)</text>
+<rect x="121.35" y="95.6" width="23.23" height="5.4" rx="0.8" fill="#d6d6d6" stroke="none"/>
+<text x="147.58" y="100.47" font-size="6.2" fill="#6f6f6f">10.4%</text>
 <rect x="121.35" y="102.2" width="7.86" height="5.4" rx="0.8" fill="#737373" stroke="none"/>
 <text x="132.21" y="107.07" font-size="6.2" fill="#6f6f6f">3.5%</text>
 <text x="233.35" y="130.6" font-size="6.8" fill="#3a3a3a" text-anchor="middle">Exact parameter-name tuple match (%)</text>
