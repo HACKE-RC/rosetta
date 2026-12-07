@@ -161,10 +161,4 @@ PYTHONPATH=. .venv/bin/python scripts/export_weights.py \
   --from_state_path "$ROSETTA_STATE_CKPT" \
   --export_name rosetta_v8_ext \
   --output_dir exported_adapter_rosetta_v8
-
-# Sync canonical paper_data.json, rebuild all 12 paper SVGs + 6 repo PNGs, and compile PAPER.pdf
-PYTHONPATH=. .venv/bin/python scripts/sync_v8_paper_data.py
-PYTHONPATH=. .venv/bin/python scripts/paper_figures/build.py
-PYTHONPATH=. .venv/bin/python scripts/make_plots.py
-.venv/bin/python -c 'import typst; typst.compile("PAPER.typ", output="PAPER.pdf")'
 ```

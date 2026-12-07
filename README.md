@@ -60,12 +60,10 @@ rosetta/
 ├── decomp_verify/        # Sandboxed 4-gate behavioral verifier (bwrap + ASan/UBSan + differential fuzzer + AST-Read + AST audit)
 ├── train/                # Prompts, GSPO RL trainer, Decomp-SDPO trainer, CEGAR trainer, Tinker utilities
 ├── eval/                 # Evaluation suite, frontier API harness, clustered/McNemar stats, security & anti-hacking audits
-├── data/                 # Ghidra 12.2 export, Track B stripped-ELF pipeline, leak-free corpus builders
+├── data/                 # Ghidra 12.2 export, Track B stripped-ELF pipeline, leak-free v3/v8 corpus builders
 ├── datasets_built/       # v4_leakage_audit.json & v8_leakage_audit.json (JSONL splits on HuggingFace / R2)
-├── demo/                 # Headless Ghidra plugin & ZathuraDbg Unicorn Engine integration
-├── scripts/              # Table aggregation, figure generation, live dashboard, standalone LoRA weight export
-├── figures/              # Core evaluation & training figures
-├── paper_iclr/           # 9-page conference LaTeX source bundle + vector SVGs
+├── scripts/              # Standalone PEFT LoRA SafeTensors weight exporter
+├── figures/              # Headline README figures
 └── tests/                # 59 verifier, sandbox, AST bypass, SDPO/KL, and zero-leakage unit tests
 ```
 

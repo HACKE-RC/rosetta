@@ -46,9 +46,11 @@ node_modules/
 /references.bib
 /paper_data.json
 
-# Website, HuggingFace upload staging, local fonts/scratch, and internal infra templates
+# Website, conference submission drafts, HuggingFace staging, demos, local fonts/scratch, and internal infra
 site/
 blog/
+paper_iclr/
+demo/
 hf_cards/
 e2b_template/
 fonts/
@@ -57,20 +59,31 @@ skills-lock.json
 handoff.md
 docs/rosetta-access.md
 
-# Internal orchestration & ad-hoc runner scripts
+# Internal orchestration, dashboards, paper-build tooling, and legacy v1/v2 one-off scripts
 scripts/collect_boat_survivors.py
 scripts/probe_tinker.py
 scripts/run_boat_*.py
 scripts/run_e2b_*.py
+scripts/live_dashboard.py
+scripts/dashboard_ui.html
+scripts/paper_figures/
+scripts/build_paper_tables.py
+scripts/sync_v8_paper_data.py
+scripts/make_plots.py
+decomp_verify/unicorn_oracle.py
+data/build_all_datasets.py
+data/build_richabi_train.py
+data/build_v2_datasets.py
+data/filter_difficulty.py
+data/fix_mbpp_github2025.py
+data/repair_humaneval_abi.py
+eval/eval_hf_local.py
+train/sft_warmstart.py
 
-# Keep only core v4 PNG figures tracked (ignore duplicate SVGs & legacy v1-v3 plots)
+# Keep only the 2 headline README figures tracked
 figures/*
 !figures/v4_effort_and_frontier.png
 !figures/v4_memorization_and_pocs.png
-!figures/humaneval_v4_sota.png
-!figures/benchmark_comparison.png
-!figures/pareto_frontier.png
-!figures/v4_training_curves.png
 
 # Secrets & local environment files
 key.txt

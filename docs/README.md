@@ -24,8 +24,8 @@ Exported standalone adapter weights for `Rosetta` live in `exported_adapter_rose
 
 ## Key Source Files
 
-- `decomp_verify/` — Core verifier (`reward.py`, `harness.py`, `sandbox.py`, `ast_audit.py`, `r2i.py`, `signatures.py`)
-- `train/` — Prompts (`prompts.py`), RL trainer (`train_rl.py`), Tinker client (`tinker_utils.py`), task I/O (`task_io.py`)
-- `eval/` — Main eval harness (`eval_suite.py`), frontier API harness (`eval_omp_frontier.py`), significance tests (`stat_tests.py`), security audit (`security_audit_study.py`), anti-hacking audit (`audit_hacking.py`)
-- `scripts/` — Table builder (`build_paper_tables.py`), plot generator (`make_plots.py`), adapter exporter (`export_weights.py`), sharded Boat launcher (`run_boat_sharded_eval.py`)
-- `paper_data.json` — Machine-readable canonical results backing all tables, plots, and documents
+- `decomp_verify/` — Core verifier (`reward.py`, `harness.py`, `sandbox.py`, `ast_audit.py`, `r2i.py`, `signatures.py`, `fuzzer.py`)
+- `train/` — Prompts (`prompts.py`), RL trainer (`train_rl.py`), Decomp-SDPO trainer (`train_sdpo.py`), CEGAR trainer (`train_cegar_rl.py`), Tinker client (`tinker_utils.py`), task I/O (`task_io.py`)
+- `eval/` — Main eval harness (`eval_suite.py`), frontier API harness (`eval_omp_frontier.py`), local llama.cpp evaluator (`eval_llamacpp.py`), statistical tests (`stat_tests.py`), security audit (`security_audit_study.py`), readability judge (`llm_judge.py`), anti-hacking audit (`audit_hacking.py`)
+- `data/` — Ghidra 12.2 export (`GhidraExport.java`, `batch_ghidra.py`), Track B builder (`build_humaneval_track_b.py`), leak-free v3/v8 corpus builders (`build_v3_corpus.py`, `build_v8_corpus.py`, `crash_parity_gen.py`, `synth_algo_v3_gen.py`, `synth_mutated_gen.py`, `synth_v8_he_targeted.py`)
+- `scripts/` — Standalone PEFT LoRA adapter exporter (`export_weights.py`)
