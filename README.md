@@ -4,7 +4,7 @@
 
 <p align="left">
   <a href="PAPER.pdf">Paper (PDF)</a>
-  &nbsp;|&nbsp; <a href="https://decomp.rcx86.me/">Project Page</a>
+  &nbsp;|&nbsp; <a href="https://rosetta.rcx86.me/">Project Page</a>
   &nbsp;|&nbsp; <a href="https://huggingface.co/rexion-ai/rosetta">Model (HF)</a>
   &nbsp;|&nbsp; <a href="https://huggingface.co/datasets/rexion-ai/rosetta-datasets">Datasets (HF)</a>
   &nbsp;|&nbsp; <a href="#results">Results</a>
@@ -32,7 +32,7 @@
 | **`Rosetta`** | `Inkling-2-Mini` (`3.4B` active) · rank-32 LoRA · thinking (`e = 0.35 / 0.55 / 0.95`) | SafeTensors (`1.42 GB`, Apache-2.0) | [HuggingFace](https://huggingface.co/rexion-ai/rosetta) · [R2 Mirror](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-adapter/adapter_model.safetensors) |
 | **`Rosetta-Fast`** | `Inkling-2-Mini` (`3.4B` active) · rank-32 LoRA · direct (`e = 0.00`, ~250–315 tok) | Tinker checkpoint | See [Quick Start](#quick-start) |
 | **`Rosetta-Datasets`** | `5,908` train / `232` dev (`CLEAN_ZERO_OVERLAP`) + `10` frozen eval splits | JSONL (`20.7 MB`) | [HuggingFace](https://huggingface.co/datasets/rexion-ai/rosetta-datasets) · [Leakage Audit](audits/v8_leakage_audit.json) |
-| **`PAPER.pdf`** | Full 16-page technical report & evaluation audits | PDF (`680 KB`) | [PAPER.pdf](PAPER.pdf) · [Project Page](https://decomp.rcx86.me/) |
+| **`PAPER.pdf`** | Full 16-page technical report & evaluation audits | PDF (`680 KB`) | [PAPER.pdf](PAPER.pdf) · [Project Page](https://rosetta.rcx86.me/) |
 
 ---
 
@@ -165,7 +165,7 @@ rosetta/
   year   = {2026},
   month  = dec,
   note   = {Rosetta technical report (Rosetta, Rosetta-Fast, and Rosetta-Repair)},
-  url    = {https://decomp.rcx86.me/}
+  url    = {https://rosetta.rcx86.me/}
 }
 ```
 
