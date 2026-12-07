@@ -31,15 +31,15 @@ from tinker_cookbook import renderers
 from tinker_cookbook.renderers.tml_v0 import TmlV0Renderer
 from tinker_cookbook.tokenizer_utils import get_tokenizer
 
-from decomp_verify.harness import (
+from verifier.harness import (
     OUTCOME_OK,
     compile_and_run_single,
     generate_seeded_inputs,
     outputs_match,
 )
-from decomp_verify.r2i import compute_r2i
-from decomp_verify.reward import RewardBreakdown, RewardConfig, TaskSpec, score_candidate, score_group
-from decomp_verify.signatures import extract_c_code
+from verifier.r2i import compute_r2i
+from verifier.reward import RewardBreakdown, RewardConfig, TaskSpec, score_candidate, score_group
+from verifier.signatures import extract_c_code
 from train.prompts import apply_ghidra_dialect_augmentation, build_cleanup_messages
 from train.task_io import load_jsonl, row_to_task_spec
 from train.tinker_utils import (

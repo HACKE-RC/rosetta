@@ -21,10 +21,8 @@ checkpoints/
 *.pt
 *.ckpt
 
-# Large datasets & legacy metadata (distributed via R2 / HuggingFace; keep v4 & v8 leakage audits tracked)
-datasets_built/*
-!datasets_built/v4_leakage_audit.json
-!datasets_built/v8_leakage_audit.json
+# Large datasets & local downloads (distributed via HuggingFace / R2; leakage audits live in audits/)
+datasets_built/
 
 # Caches, experiment logs, archives
 data_cache/
@@ -70,7 +68,7 @@ scripts/paper_figures/
 scripts/build_paper_tables.py
 scripts/sync_v8_paper_data.py
 scripts/make_plots.py
-decomp_verify/unicorn_oracle.py
+verifier/unicorn_oracle.py
 data/build_all_datasets.py
 data/build_richabi_train.py
 data/build_v2_datasets.py

@@ -1,4 +1,4 @@
-"""Comprehensive Wave-1 upgrade unit & integration test suite for decomp_verify and train.prompts."""
+"""Comprehensive Wave-1 upgrade unit & integration test suite for verifier and train.prompts."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from decomp_verify.ast_audit import check_forbidden, count_inventions
-from decomp_verify.harness import (
+from verifier.ast_audit import check_forbidden, count_inventions
+from verifier.harness import (
     OUTCOME_OK,
     compile_and_run_single,
     decode_cursor_input,
@@ -22,7 +22,7 @@ from decomp_verify.harness import (
     generate_seeded_inputs,
     outputs_match,
 )
-from decomp_verify.reward import (
+from verifier.reward import (
     RewardConfig,
     TaskSpec,
     _build_eval_inputs,
@@ -31,7 +31,7 @@ from decomp_verify.reward import (
     score_candidate_nosig_binary_only,
     score_group,
 )
-from decomp_verify.signatures import (
+from verifier.signatures import (
     ParamKind,
     ReturnKind,
     extract_c_code,

@@ -1,7 +1,7 @@
 """Blind pass@1 frontier model evaluator via `omp --mode rpc` (e.g. Claude Opus 5.5, GPT-6.2 Astra).
 
 Reuses the EXACT prompt builder (`eval.eval_suite._build_row_cleanup_messages`),
-code extractor (`decomp_verify.signatures.extract_c_code`), verifier
+code extractor (`verifier.signatures.extract_c_code`), verifier
 (`eval.eval_suite._eval_one_row_worker`), and summarizer (`eval.eval_suite.summarize_results`)
 so every metric in `summary.json` and `<split>_records.jsonl` is 100% apples-to-apples with Rosetta.
 

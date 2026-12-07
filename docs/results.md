@@ -131,7 +131,7 @@ Independent cross-family security auditor (`runs/evals/security_audit_qwen38.jso
 - **Automated reward-hacking audits (`eval/audit_hacking.py`):**
   - **Current release (`runs/evals/audit_hacking_v8.json`, 6 runs including strictly blind `Rosetta-Repair`, `6,411` functions):** `0` forbidden cheats, `0` passing forbidden constructs, `0` suspicious hits, `0` `#define` aliases, `0` unmatched `exit()` calls → **`CLEAN_ZERO_CHEATING`**.
   - **Prior v4 release (`runs/evals/audit_hacking_v4.json`, 9 runs, `10,029` functions):** `0` passing forbidden constructs, `0` `#define` aliases, `0` unmatched `exit()` calls (`1` LUT blocked before scoring) → **`CLEAN_ALL_BLOCKED_BY_GUARD`**.
-- **AST Invention Counts (`decomp_verify/ast_audit.py`):** Under the fixed `ast_audit.py`, `Rosetta (high)` averages `0.0101` inventions/fn across 8-Bench (`15/1,481`, `0` on RealWorld-CVE, `0` on Track B) vs. `0.0068` (`10/1,481`) for `Base`, and `0` invented callees across OOD-454.
+- **AST Invention Counts (`verifier/ast_audit.py`):** Under the fixed `ast_audit.py`, `Rosetta (high)` averages `0.0101` inventions/fn across 8-Bench (`15/1,481`, `0` on RealWorld-CVE, `0` on Track B) vs. `0.0068` (`10/1,481`) for `Base`, and `0` invented callees across OOD-454.
 
 ## 7. Stage-by-Stage Progression (`v4 → SDPO → v6 → v7 → v8`)
 

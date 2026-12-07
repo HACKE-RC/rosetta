@@ -7,8 +7,8 @@ from dataclasses import fields as dataclass_fields
 from pathlib import Path
 from typing import Any
 
-from decomp_verify.reward import TaskSpec
-from decomp_verify.signatures import FuncSignature, ReturnKind, parse_c_signature
+from verifier.reward import TaskSpec
+from verifier.signatures import FuncSignature, ReturnKind, parse_c_signature
 
 _TASK_SPEC_FIELD_NAMES = {f.name for f in dataclass_fields(TaskSpec)}
 

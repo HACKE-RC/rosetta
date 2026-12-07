@@ -52,11 +52,11 @@ from data.synth_algo_v3_gen import (
     jaccard_sim,
     token_shingles,
 )
-from decomp_verify.ast_audit import FORBIDDEN_CALLS, SAFE_LIBC_CALLEES, rename_function_in_source
-from decomp_verify.fuzzer import fuzz_reference_corpus
-from decomp_verify.harness import OUTCOME_CRASH, OUTCOME_OK, compile_and_run_single, generate_seeded_inputs
-from decomp_verify.sandbox import cleanup_workdir, make_workdir
-from decomp_verify.signatures import parse_c_signature
+from verifier.ast_audit import FORBIDDEN_CALLS, SAFE_LIBC_CALLEES, rename_function_in_source
+from verifier.fuzzer import fuzz_reference_corpus
+from verifier.harness import OUTCOME_CRASH, OUTCOME_OK, compile_and_run_single, generate_seeded_inputs
+from verifier.sandbox import cleanup_workdir, make_workdir
+from verifier.signatures import parse_c_signature
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CACHE_DIR = REPO_ROOT / "data_cache"

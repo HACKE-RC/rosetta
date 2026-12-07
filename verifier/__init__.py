@@ -1,7 +1,7 @@
-"""decomp_verify: Behaviour-verified differential testing & RLVR reward engine for C decompilation."""
+"""verifier: Behaviour-verified differential testing & RLVR reward engine for C decompilation."""
 
-from decomp_verify.signatures import ArgSpec, FuncSignature, ParamKind, extract_c_code, parse_c_signature
-from decomp_verify.ast_audit import (
+from verifier.signatures import ArgSpec, FuncSignature, ParamKind, extract_c_code, parse_c_signature
+from verifier.ast_audit import (
     InventionReport,
     ReadabilityMetrics,
     check_forbidden,

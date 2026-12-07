@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from tinker import types
 
-from decomp_verify.reward import RewardBreakdown, RewardConfig, TaskSpec, _build_eval_inputs, score_candidate, score_group
-from decomp_verify.signatures import parse_c_signature
+from verifier.reward import RewardBreakdown, RewardConfig, TaskSpec, _build_eval_inputs, score_candidate, score_group
+from verifier.signatures import parse_c_signature
 from train.train_rl import (
     _select_group_effort,
     apply_kl_anchor_to_datums,

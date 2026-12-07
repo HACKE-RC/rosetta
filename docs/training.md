@@ -4,7 +4,7 @@ All `Rosetta` and `Rosetta-Fast` adapters are LoRA-rank-32 checkpoints on `think
 
 ## 1. Unified 5-Layer Leak-Free Corpus (`datasets_built/train_rl_v4.jsonl`)
 
-Audited in `datasets_built/v4_leakage_audit.json` against all **10** evaluation JSONLs (`humaneval`, `humaneval_fullabi`, `humaneval_track_b`, `mbpp`, `github2025`, `exebench_test`, `zerocontam`, `crash_parity`, `arm64_cross_isa`, `realworld_cve`).
+Audited in [`audits/v4_leakage_audit.json`](../audits/v4_leakage_audit.json) against all **10** evaluation JSONLs (`humaneval`, `humaneval_fullabi`, `humaneval_track_b`, `mbpp`, `github2025`, `exebench_test`, `zerocontam`, `crash_parity`, `arm64_cross_isa`, `realworld_cve`).
 
 | Property | Value |
 | --- | --- |
@@ -100,6 +100,6 @@ Starting strictly from `Rosetta+` v4 (`rl_v4_think_s100_final_state`) with **`tr
    - Halved paired OOD-454 forgetting (`+25 / -13` vs. `v4`) and lifted OOD-454 `e=0.55` to **`90.75%`** (`412/454`, `+2.64 pts`).
 3. **Stage 3 — Capability-Targeted Leak-Free Corpus + Length-Calibrated KL-GSPO (`rl_v8_he_sota_s60`, best: Step 45):**
    - **Disclosure of domain targeting:** Forensic error-bucket analysis of `v4`–`v7` on HumanEval (Track B / FullABI) and MBPP revealed a `3×–7×` structural underrepresentation between `train_rl_v4.jsonl` and HumanEval/MBPP (long `≥2,500`-char Ghidra functions, `.rodata` lookup tables, `malloc`/`realloc` builders, complex `goto` CFGs, `char **` ABIs), whereas all four OOD-454 splits (`RealWorld-CVE`, `Zero-Contam`, `Crash-Parity`, `ARM64`), `GitHub-2025`, and `ExeBench` were untouched during Stage-3 corpus design. We generated `170` fresh standalone C functions (`data/synth_v8_he_targeted.py`), verified `170/170` ASan/UBSan + entropy clean, enriched training corpora with realistic text/punctuation seeds, and decompiled across `O0–O3` (`x86_64`) + `O0/O2` (`aarch64`) via Ghidra 12.2 (`data/build_v8_corpus.py`), adding **`849` rows** (`train_rl_v8.jsonl`: **`5,908` total**).
-   - **5-Layer Anti-Leakage Audit ([`datasets_built/v8_leakage_audit.json`](../datasets_built/v8_leakage_audit.json)):** `0` task-ID, `0` exact-ref, `0` exact-Ghidra, and `0` 5-gram shingle (`≥ 0.70`) overlaps across all 10 `eval_*.jsonl` files (max Jaccard: **`0.2857`** on the 849 added tasks, **`0.6825`** across the full 5,908-task corpus; verdict: **`CLEAN_ZERO_OVERLAP`**).
+   - **5-Layer Anti-Leakage Audit ([`audits/v8_leakage_audit.json`](../audits/v8_leakage_audit.json)):** `0` task-ID, `0` exact-ref, `0` exact-Ghidra, and `0` 5-gram shingle (`≥ 0.70`) overlaps across all 10 `eval_*.jsonl` files (max Jaccard: **`0.2857`** on the 849 added tasks, **`0.6825`** across the full 5,908-task corpus; verdict: **`CLEAN_ZERO_OVERLAP`**).
    - **Length & high-effort calibration:** Trained from `v7 s15` with `--kl_coef 0.035` anchored to `v4`, `--concise_bonus 0.08`, `--bf_penalty 0.10`, `--rodata_drop_prob 0.02`, `--asm_prob 0.65`, and `--effort_choices 0.35,0.55,0.75,0.95` (`lr=8e-6`, `60` steps, best: Step 45, `0.8822` dev combined / `85.94%` blind dev match).
    - **Exported PEFT adapter:** Permanently pinned on Tinker (`tinker://3671803f-32df-5432-8c25-305a416d423a:train:0/external_weights/rosetta_v8_s45_ext`) and exported locally to `exported_adapter_rosetta_v8/` (`434` SafeTensors tensors, `1,415.75 MB`).

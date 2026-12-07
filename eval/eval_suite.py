@@ -32,18 +32,18 @@ from tinker import types
 from tinker_cookbook.renderers.tml_v0 import TmlV0Renderer
 from tinker_cookbook.tokenizer_utils import get_tokenizer
 
-from decomp_verify.ast_audit import check_forbidden, count_inventions
-from decomp_verify.harness import COMMON_C_HEADERS, GHIDRA_COMPAT_HEADER
-from decomp_verify.r2i import compute_r2i
-from decomp_verify.reward import (
+from verifier.ast_audit import check_forbidden, count_inventions
+from verifier.harness import COMMON_C_HEADERS, GHIDRA_COMPAT_HEADER
+from verifier.r2i import compute_r2i
+from verifier.reward import (
     RewardBreakdown,
     RewardConfig,
     score_candidate,
     score_candidate_nosig_binary_only,
     score_group,
 )
-from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
-from decomp_verify.signatures import extract_c_code, is_truncated_c, parse_c_signature
+from verifier.sandbox import cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
+from verifier.signatures import extract_c_code, is_truncated_c, parse_c_signature
 from train.prompts import build_cegar_repair_messages, build_cleanup_messages
 from train.task_io import load_jsonl, row_to_nosig_task_spec, row_to_task_spec
 from train.tinker_utils import (

@@ -13,14 +13,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-from decomp_verify.ast_audit import (
+from verifier.ast_audit import (
     InventionReport,
     check_forbidden,
     compute_readability_gain,
     count_inventions,
     rename_function_in_source,
 )
-from decomp_verify.harness import (
+from verifier.harness import (
     ALLOC_WRAP_LINK_FLAGS,
     COMMON_C_HEADERS,
     OUTCOME_CRASH,
@@ -42,8 +42,8 @@ from decomp_verify.harness import (
     pack_input_batch,
     parse_output_batch,
 )
-from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
-from decomp_verify.signatures import (
+from verifier.sandbox import cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
+from verifier.signatures import (
     FLOAT_TYPES,
     INT_LEN_TYPES,
     FuncSignature,

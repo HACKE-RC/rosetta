@@ -3,7 +3,7 @@
 Supports:
 - Single-phase Ghidra-Ref models: LLM4Decompile-Ref V2 (1.3B, 6.7B, 9B)
 - Two-phase Skeleton-to-Skin models: SK2Decompile (ICLR 2026: sk2decompile-struct-6.7b -> sk2decompile-ident-6.7b)
-- Evaluates FULL splits (zero n=20 shortcuts!) through decomp_verify with parallel ProcessPoolExecutor verification
+- Evaluates FULL splits (zero n=20 shortcuts!) through verifier with parallel ProcessPoolExecutor verification
 """
 
 from __future__ import annotations
@@ -282,7 +282,7 @@ def main() -> None:
     else:
         final_gens = gen_cache
 
-    # Parallel verification via decomp_verify!
+    # Parallel verification via verifier!
     pool = ProcessPoolExecutor(max_workers=args.workers)
     try:
         for sp in split_list:

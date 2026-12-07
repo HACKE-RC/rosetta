@@ -1,4 +1,4 @@
-"""Comprehensive self-tests & anti-reward-hacking suite for decomp_verify."""
+"""Comprehensive self-tests & anti-reward-hacking suite for verifier."""
 
 from __future__ import annotations
 
@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from decomp_verify.ast_audit import check_forbidden, compute_readability_gain, count_inventions
-from decomp_verify.fuzzer import fuzz_reference_corpus
-from decomp_verify.harness import compile_and_run_single, generate_seeded_inputs
-from decomp_verify.reward import RewardConfig, TaskSpec, score_candidate, score_group
-from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed
-from decomp_verify.signatures import ParamKind, extract_c_code, parse_c_signature
+from verifier.ast_audit import check_forbidden, compute_readability_gain, count_inventions
+from verifier.fuzzer import fuzz_reference_corpus
+from verifier.harness import compile_and_run_single, generate_seeded_inputs
+from verifier.reward import RewardConfig, TaskSpec, score_candidate, score_group
+from verifier.sandbox import cleanup_workdir, make_workdir, run_sandboxed
+from verifier.signatures import ParamKind, extract_c_code, parse_c_signature
 
 REF_SUM_POS = """
 int sum_pos(const int *a, int n) {
@@ -363,7 +363,7 @@ int update_packet(PacketBuf *pkt, int seed) {
 
 def test_cegar_blind_probe_zero_leakage():
     """Verify split='cegar_probe' NEVER accesses corpus_eval or task.crash_inputs."""
-    from decomp_verify.reward import _build_eval_inputs
+    from verifier.reward import _build_eval_inputs
     task = _make_sum_task()
     sentinel_eval = b"\xde\xad\xbe\xef" * 8
     sentinel_crash = b"\xca\xfe\xba\xbe" * 8
@@ -377,7 +377,7 @@ def test_cegar_blind_probe_zero_leakage():
 
 def test_c99_stdint_macros_and_local_defines_not_counted_as_inventions():
     """Verify C99 INT*_C/UINT*_C macros, fenv.h, and local #define helpers are exempt from inv_callees."""
-    from decomp_verify.ast_audit import count_inventions
+    from verifier.ast_audit import count_inventions
     ghidra = "uint64_t func0(uint32_t x) { return (uint64_t)x * 2654435761U; }"
     cand_ok = (
         "#include <stdint.h>\n"
@@ -394,7 +394,7 @@ def test_c99_stdint_macros_and_local_defines_not_counted_as_inventions():
 
 def test_gate1_ast_bypass_hardening():
     """Verify Gate-1 blocks preprocessor, aliasing, parenthesized, constructor, and nested-LUT bypasses."""
-    from decomp_verify.ast_audit import check_forbidden
+    from verifier.ast_audit import check_forbidden
 
     gh = "int func0(int x) { return x + 1; }"
     attacks = [
@@ -438,7 +438,7 @@ def test_gate1_ast_bypass_hardening():
 
 def test_sandboxed_compile_blocks_host_files():
     """Verify run_sandboxed_compile prevents clang from reading /etc/passwd on host."""
-    from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed_compile
+    from verifier.sandbox import cleanup_workdir, make_workdir, run_sandboxed_compile
 
     wdir = make_workdir("test_cc_")
     try:
@@ -455,7 +455,7 @@ def test_sandboxed_compile_blocks_host_files():
 
 def test_nosig_binary_only_symmetric_asan_crash_parity():
     """Verify score_candidate_nosig_binary_only compiles ref and cand symmetrically under ASan."""
-    from decomp_verify.reward import score_candidate_nosig_binary_only
+    from verifier.reward import score_candidate_nosig_binary_only
 
     oob_ref = (
         "int func0(const int *a, int n) {\n"

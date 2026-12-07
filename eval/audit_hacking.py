@@ -9,7 +9,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from decomp_verify.ast_audit import _strip_comments_and_strings, check_forbidden, count_inventions
+from verifier.ast_audit import _strip_comments_and_strings, check_forbidden, count_inventions
 from train.task_io import load_jsonl
 
 RUNS_DIR = Path("/home/rc/decomp-rl/runs")

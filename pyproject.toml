@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "decomp-verify"
+name = "rosetta-verifier"
 version = "0.1.0"
 description = "Behaviour-verified differential testing, fuzzing oracle, and RLVR environment for decompiler cleanup"
 readme = "README.md"
@@ -42,4 +42,4 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["decomp_verify*"]
+include = ["verifier*"]

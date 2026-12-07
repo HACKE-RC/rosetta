@@ -26,9 +26,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-from decomp_verify.ast_audit import rename_function_in_source
-from decomp_verify.sandbox import ExecResult, cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
-from decomp_verify.signatures import (
+from verifier.ast_audit import rename_function_in_source
+from verifier.sandbox import ExecResult, cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
+from verifier.signatures import (
     FLOAT_TYPES,
     INT_LEN_TYPES,
     ArgSpec,
@@ -2023,7 +2023,7 @@ def _wrap_c_unit(
     ghidra_compat: bool = False,
 ) -> str:
     """Wrap a C function with safe headers and rename the target symbol to `func_symbol`."""
-    from decomp_verify.signatures import parse_c_signature
+    from verifier.signatures import parse_c_signature
     parsed = parse_c_signature(code, target_name=sig.name, extra_deps=extra_deps)
     renamed = code
     if parsed and parsed.name != func_symbol:

@@ -7,14 +7,14 @@ import subprocess
 from pathlib import Path
 from typing import Optional
 
-from decomp_verify.harness import (
+from verifier.harness import (
     COMMON_C_HEADERS,
     _wrap_c_unit,
     generate_libfuzzer_target_c,
     generate_seeded_inputs,
 )
-from decomp_verify.sandbox import cleanup_workdir, make_workdir
-from decomp_verify.signatures import FuncSignature
+from verifier.sandbox import cleanup_workdir, make_workdir
+from verifier.signatures import FuncSignature
 
 
 def fuzz_reference_corpus(

@@ -13,9 +13,9 @@ from typing import Any
 import tree_sitter_c as tsc
 from tree_sitter import Language, Parser
 
-from decomp_verify.ast_audit import rename_function_in_source
-from decomp_verify.harness import COMMON_C_HEADERS
-from decomp_verify.sandbox import cleanup_workdir, make_workdir
+from verifier.ast_audit import rename_function_in_source
+from verifier.harness import COMMON_C_HEADERS
+from verifier.sandbox import cleanup_workdir, make_workdir
 
 GHIDRA_HEADLESS = "/home/rc/tools/ghidra_12.2_PUBLIC/support/analyzeHeadless"
 GHIDRA_SCRIPT_DIR = "/home/rc/decomp-rl/data/ghidra_scripts"

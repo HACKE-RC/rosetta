@@ -24,10 +24,10 @@ if str(_REPO_ROOT) not in sys.path:
 from data.batch_ghidra import batch_decompile_functions
 from data.synth_algo_v3_gen import jaccard_sim, token_shingles
 from data.synth_v8_he_targeted import build_structured_seeds_for_sig, generate_all_v8_bases
-from decomp_verify.ast_audit import rename_function_in_source
-from decomp_verify.fuzzer import fuzz_reference_corpus
-from decomp_verify.harness import OUTCOME_OK, compile_and_run_single
-from decomp_verify.signatures import parse_c_signature
+from verifier.ast_audit import rename_function_in_source
+from verifier.fuzzer import fuzz_reference_corpus
+from verifier.harness import OUTCOME_OK, compile_and_run_single
+from verifier.signatures import parse_c_signature
 
 DS_DIR = _REPO_ROOT / "datasets_built"
 

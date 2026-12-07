@@ -13,8 +13,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from decomp_verify.reward import RewardConfig, TaskSpec
-from decomp_verify.signatures import parse_c_signature
+from verifier.reward import RewardConfig, TaskSpec
+from verifier.signatures import parse_c_signature
 from train.prompts import (
     apply_ghidra_dialect_augmentation,
     build_cegar_repair_messages,

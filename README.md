@@ -2,7 +2,7 @@
 
 **Behaviour-verified reinforcement learning and test-time effort scaling for faithful blind decompilation on free Ghidra.**
 
-> **Recompiles != Preserves.** `Rosetta` releases **two** rank-32 PEFT LoRA adapters on `Inkling-2-Mini` (`26.4B` total / `3.4B` active looped-MoE) — **`Rosetta`** (thinking model with an effort dial) and **`Rosetta-Fast`** (no-thinking direct companion) — plus **`Rosetta-Repair`**, an optional 3-turn binary-probe repair loop running on the **exact same `Rosetta` weights**. All models are post-trained against a sandboxed differential fuzzing + `ASan/UBSan` + `Crash-Parity` binary oracle (`decomp_verify/`) over free **Ghidra 12.2** inputs.
+> **Recompiles != Preserves.** `Rosetta` releases **two** rank-32 PEFT LoRA adapters on `Inkling-2-Mini` (`26.4B` total / `3.4B` active looped-MoE) — **`Rosetta`** (thinking model with an effort dial) and **`Rosetta-Fast`** (no-thinking direct companion) — plus **`Rosetta-Repair`**, an optional 3-turn binary-probe repair loop running on the **exact same `Rosetta` weights**. All models are post-trained against a sandboxed differential fuzzing + `ASan/UBSan` + `Crash-Parity` binary oracle (`verifier/`) over free **Ghidra 12.2** inputs.
 
 **Documentation:** [Overview](docs/README.md) · [Definitions](docs/definitions.md) · [Grading & Verifier](docs/grading.md) · [Training & Corpus](docs/training.md) · [Full Results](docs/results.md) · [Reproduction](docs/reproduction.md)  
 **Downloads:** [Paper (PDF)](PAPER.pdf) · [Project Page](https://decomp.rcx86.me/) · [HuggingFace Model (`rexion-ai/rosetta`)](https://huggingface.co/rexion-ai/rosetta) · [HuggingFace Datasets (`rexion-ai/rosetta-datasets`)](https://huggingface.co/datasets/rexion-ai/rosetta-datasets) · [R2 Weights Mirror (1.48 GB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-adapter/adapter_model.safetensors) · [Citation](CITATION.bib) · [License](LICENSE)
@@ -11,7 +11,7 @@
 
 ## Models & Test-Time Repair Loop
 
-Two rank-32 PEFT LoRA adapters (`434` SafeTensors tensors, `1,415.75 MB`, Apache-2.0) on `Inkling-2-Mini`, plus an optional strictly blind multi-turn repair loop that reuses the flagship `Rosetta` weights without separate weights. `Rosetta` is trained across four stages (`GSPO` → privileged-teacher `Decomp-SDPO` → KL-anchored `GSPO` → length-calibrated `KL-GSPO`, `65.44M` thinking / `69.81M` total rollout tokens) on our `5,908`-task leak-free corpus (`5,059` base + `849` fresh synthetic domain-gap tasks, audited at `0` overlaps across all 10 eval files: `0.2857` max 5-gram Jaccard on the 849 added tasks, `0.6825` across all `5,908` — [v8_leakage_audit.json](datasets_built/v8_leakage_audit.json)).
+Two rank-32 PEFT LoRA adapters (`434` SafeTensors tensors, `1,415.75 MB`, Apache-2.0) on `Inkling-2-Mini`, plus an optional strictly blind multi-turn repair loop that reuses the flagship `Rosetta` weights without separate weights. `Rosetta` is trained across four stages (`GSPO` → privileged-teacher `Decomp-SDPO` → KL-anchored `GSPO` → length-calibrated `KL-GSPO`, `65.44M` thinking / `69.81M` total rollout tokens) on our `5,908`-task leak-free corpus (`5,059` base + `849` fresh synthetic domain-gap tasks, audited at `0` overlaps across all 10 eval files: `0.2857` max 5-gram Jaccard on the 849 added tasks, `0.6825` across all `5,908` — [v8_leakage_audit.json](audits/v8_leakage_audit.json)).
 
 | System | Type & Mode | Role | Avg Tok / Func | Key Results (Free Ghidra 12.2) |
 | --- | --- | --- | ---: | --- |
@@ -57,11 +57,11 @@ All single-pass (`pass@1`) runs use greedy decoding (`temperature=0.0`), zero re
 rosetta/
 ├── PAPER.pdf             # Full 16-page technical report & preprint
 ├── docs/                 # Definitions, verifier/grading spec, training setup, full tables, reproduction
-├── decomp_verify/        # Sandboxed 4-gate behavioral verifier (bwrap + ASan/UBSan + differential fuzzer + AST-Read + AST audit)
+├── verifier/             # Sandboxed 4-gate behavioral verifier (bwrap + ASan/UBSan + differential fuzzer + AST-Read + AST audit)
 ├── train/                # Prompts, GSPO RL trainer, Decomp-SDPO trainer, CEGAR trainer, Tinker utilities
 ├── eval/                 # Evaluation suite, frontier API harness, clustered/McNemar stats, security & anti-hacking audits
 ├── data/                 # Ghidra 12.2 export, Track B stripped-ELF pipeline, leak-free v3/v8 corpus builders
-├── datasets_built/       # v4_leakage_audit.json & v8_leakage_audit.json (JSONL splits on HuggingFace / R2)
+├── audits/               # 5-layer anti-leakage audit reports (v4 & v8; JSONL splits on HuggingFace / R2)
 ├── scripts/              # Standalone PEFT LoRA SafeTensors weight exporter
 ├── figures/              # Headline README figures
 └── tests/                # 59 verifier, sandbox, AST bypass, SDPO/KL, and zero-leakage unit tests

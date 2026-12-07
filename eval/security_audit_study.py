@@ -29,8 +29,8 @@ from tinker import types
 from tinker_cookbook.renderers.tml_v0 import TmlV0Renderer
 from tinker_cookbook.tokenizer_utils import get_tokenizer
 
-from decomp_verify.harness import COMMON_C_HEADERS, GHIDRA_COMPAT_HEADER
-from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
+from verifier.harness import COMMON_C_HEADERS, GHIDRA_COMPAT_HEADER
+from verifier.sandbox import cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
 from train.task_io import load_jsonl
 from train.tinker_utils import (
     BASE_HF_ID,

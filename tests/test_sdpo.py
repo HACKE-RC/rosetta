@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from tinker import types
 
-from decomp_verify.reward import TaskSpec
-from decomp_verify.signatures import parse_c_signature
+from verifier.reward import TaskSpec
+from verifier.signatures import parse_c_signature
 from train.train_sdpo import (
     build_privileged_teacher_messages,
     build_sdpo_topk_datum,

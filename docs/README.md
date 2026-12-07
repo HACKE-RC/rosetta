@@ -24,7 +24,7 @@ Exported standalone adapter weights for `Rosetta` live in `exported_adapter_rose
 
 ## Key Source Files
 
-- `decomp_verify/` — Core verifier (`reward.py`, `harness.py`, `sandbox.py`, `ast_audit.py`, `r2i.py`, `signatures.py`, `fuzzer.py`)
+- `verifier/` — Core verifier (`reward.py`, `harness.py`, `sandbox.py`, `ast_audit.py`, `r2i.py`, `signatures.py`, `fuzzer.py`)
 - `train/` — Prompts (`prompts.py`), RL trainer (`train_rl.py`), Decomp-SDPO trainer (`train_sdpo.py`), CEGAR trainer (`train_cegar_rl.py`), Tinker client (`tinker_utils.py`), task I/O (`task_io.py`)
 - `eval/` — Main eval harness (`eval_suite.py`), frontier API harness (`eval_omp_frontier.py`), local llama.cpp evaluator (`eval_llamacpp.py`), statistical tests (`stat_tests.py`), security audit (`security_audit_study.py`), readability judge (`llm_judge.py`), anti-hacking audit (`audit_hacking.py`)
 - `data/` — Ghidra 12.2 export (`GhidraExport.java`, `batch_ghidra.py`), Track B builder (`build_humaneval_track_b.py`), leak-free v3/v8 corpus builders (`build_v3_corpus.py`, `build_v8_corpus.py`, `crash_parity_gen.py`, `synth_algo_v3_gen.py`, `synth_mutated_gen.py`, `synth_v8_he_targeted.py`)

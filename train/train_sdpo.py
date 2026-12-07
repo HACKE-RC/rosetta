@@ -41,7 +41,7 @@ from tinker.types.tensor_data import TensorData
 from tinker_cookbook.renderers.tml_v0 import TmlV0Renderer
 from tinker_cookbook.tokenizer_utils import get_tokenizer
 
-from decomp_verify.reward import RewardBreakdown, RewardConfig, TaskSpec, score_candidate
+from verifier.reward import RewardBreakdown, RewardConfig, TaskSpec, score_candidate
 from train.task_io import load_jsonl, row_to_task_spec
 from train.tinker_utils import (
     BASE_HF_ID,

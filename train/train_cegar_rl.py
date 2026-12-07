@@ -26,7 +26,7 @@ from tinker.types.tensor_data import TensorData
 from tinker_cookbook.renderers.tml_v0 import TmlV0Renderer
 from tinker_cookbook.tokenizer_utils import get_tokenizer
 
-from decomp_verify.reward import (
+from verifier.reward import (
     RewardBreakdown,
     RewardConfig,
     TaskSpec,

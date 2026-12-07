@@ -39,9 +39,9 @@ from data.batch_ghidra import (
     JAVA_HOME_25,
     attach_target_visibility,
 )
-from decomp_verify.ast_audit import rename_function_in_source
-from decomp_verify.harness import COMMON_C_HEADERS
-from decomp_verify.sandbox import cleanup_workdir, make_workdir
+from verifier.ast_audit import rename_function_in_source
+from verifier.harness import COMMON_C_HEADERS
+from verifier.sandbox import cleanup_workdir, make_workdir
 
 DEFAULT_IN = Path("/home/rc/decomp-rl/datasets_built/eval_humaneval_fullabi.jsonl")
 DEFAULT_OUT = Path("/home/rc/decomp-rl/datasets_built/eval_humaneval_track_b.jsonl")

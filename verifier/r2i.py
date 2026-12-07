@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import tree_sitter_c as tsc
 from tree_sitter import Language, Parser
 
-from decomp_verify.ast_audit import GHIDRA_ARTIFACT_PATTERNS, _strip_comments_and_strings
+from verifier.ast_audit import GHIDRA_ARTIFACT_PATTERNS, _strip_comments_and_strings
 
 C_LANGUAGE = Language(tsc.language())
 _PARSER = Parser(C_LANGUAGE)

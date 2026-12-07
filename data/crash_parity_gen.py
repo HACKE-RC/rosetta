@@ -5,8 +5,8 @@ from __future__ import annotations
 import random
 from typing import Any
 
-from decomp_verify.harness import OUTCOME_CRASH, OUTCOME_OK, compile_and_run_single, generate_seeded_inputs
-from decomp_verify.signatures import parse_c_signature
+from verifier.harness import OUTCOME_CRASH, OUTCOME_OK, compile_and_run_single, generate_seeded_inputs
+from verifier.signatures import parse_c_signature
 
 
 def _train_bug_templates() -> list[tuple[str, str, str, list[bytes]]]:

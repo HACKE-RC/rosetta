@@ -6716,8 +6716,8 @@ def _check_one_compile(item: dict[str, Any]) -> tuple[str, bool, str]:
 
 
 def _run_one_asan(item: dict[str, Any]) -> tuple[str, bool, int, int, str]:
-    from decomp_verify.harness import OUTCOME_OK, compile_and_run_single, generate_seeded_inputs
-    from decomp_verify.signatures import parse_c_signature
+    from verifier.harness import OUTCOME_OK, compile_and_run_single, generate_seeded_inputs
+    from verifier.signatures import parse_c_signature
 
     sig = parse_c_signature(item["ref_code"], target_name=item["orig_func_name"], extra_deps=item.get("extra_deps", ""))
     if sig is None or not sig.supported:
@@ -6834,7 +6834,7 @@ def run_self_test(
     # 3. Optional ASan/UBSan smoke check on all currently parse_c_signature-supported items
     asan_fails = 0
     if run_asan_smoke:
-        from decomp_verify.signatures import parse_c_signature
+        from verifier.signatures import parse_c_signature
 
         supported = []
         unsupported = []

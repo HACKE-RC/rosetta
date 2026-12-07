@@ -10,7 +10,7 @@ HumanEval Track B / HumanEval-FullABI / MBPP / OOD-454:
 
 Every generated function is:
   - Standalone C99/C11, deterministic, zero I/O, ASan/UBSan-safe
-  - Strictly supported by `decomp_verify.signatures.parse_c_signature`
+  - Strictly supported by `verifier.signatures.parse_c_signature`
   - Verified against ALL `datasets_built/eval_*.jsonl` via exact SHA + 5-shingle Jaccard < 0.70
 """
 
@@ -33,13 +33,13 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from data.synth_algo_v3_gen import COMMON_C_HEADERS, jaccard_sim, token_shingles
-from decomp_verify.harness import (
+from verifier.harness import (
     OUTCOME_OK,
     compile_and_run_single,
     encode_cursor_input,
     generate_seeded_inputs,
 )
-from decomp_verify.signatures import ParamKind, parse_c_signature
+from verifier.signatures import ParamKind, parse_c_signature
 
 
 def _item(
