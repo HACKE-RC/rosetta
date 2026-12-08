@@ -597,7 +597,7 @@ def evaluate_split_omp(
 
 def main() -> None:
     repo_root = Path(__file__).resolve().parents[1]
-    ap = argparse.ArgumentParser(description="Evaluate frontier models via omp RPC on DecompVerify-RL blind pass@1")
+    ap = argparse.ArgumentParser(description="Evaluate frontier models via omp RPC on Rosetta blind pass@1")
     ap.add_argument("--tag", type=str, required=True, help="Output directory tag under runs/evals/")
     ap.add_argument("--model", type=str, required=True, help="Exact omp model selector, e.g. anthropic/claude-opus-5-5 or openai-codex/gpt-6.2-astra")
     ap.add_argument("--thinking", type=str, default="medium", choices=["off", "minimal", "low", "medium", "high", "xhigh", "max", "auto"])

@@ -1,4 +1,4 @@
-"""Unit tests for DecompVerify-RL v5 reward shaping, binary dict inputs, and trainer helpers."""
+"""Unit tests for Rosetta v5 reward shaping, binary dict inputs, and trainer helpers."""
 
 from __future__ import annotations
 
