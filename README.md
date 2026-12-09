@@ -17,7 +17,7 @@ It is trained with reinforcement learning against the binary itself. Each candid
 
 Rosetta's numbers are from one blind attempt per function at high effort: no ground-truth signature, no retries, free Ghidra 12.2 as the only decompiler. During compilation, duplicate task-preamble typedefs are stripped uniformly across all models.
 
-## Why behaviour, not just compilation
+## Why behavior, not just compilation
 
 LLM decompilers turn Ghidra's output into C that compiles and reads well but often behaves differently from the binary. For a security auditor the worst case is a model that quietly fixes the bug.
 
@@ -86,7 +86,7 @@ Every candidate goes through the same four-gate verifier in training and in eval
 
 1. A static AST check rejects cheating before anything is compiled: forbidden headers and calls, inline assembly, macro tricks, oversized lookup tables.
 2. The candidate is built with ASan and UBSan and fuzzed against the reference. Return values, output buffers and termination status must match exactly, and where the original crashes the candidate must crash too.
-3. Readability earns reward only when behaviour matches on every input.
+3. Readability earns reward only when behavior matches on every input.
 4. Struct fields, types and helper calls that are not in the Ghidra output, the provided headers or the C standard library are penalized.
 
 Post-training has four stages on a rank-32 LoRA: reinforcement learning with GSPO, self-distillation from a privileged teacher (Decomp-SDPO), KL-anchored GSPO, and a final length-calibrated KL-GSPO stage.
@@ -99,10 +99,10 @@ More detail: [verifier spec](docs/grading.md) and [training](docs/training.md).
 
 | | What it is | Where to get it |
 | --- | --- | --- |
-| **Rosetta** | The main adapter (rank-32 LoRA). It reasons before answering, and an effort dial sets how long: low, medium or high (`--effort 0.35`, `0.55`, `0.95`). | [Hugging Face](https://huggingface.co/rexion-ai/rosetta) (SafeTensors, 1.42 GB, Apache-2.0) · [mirror](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-adapter/adapter_model.safetensors) |
+| **Rosetta** | The main adapter (rank-32 LoRA). It reasons before answering, and an effort dial sets how long: low, medium or high (`--effort 0.35`, `0.55`, `0.95`). | [Hugging Face](https://huggingface.co/rexion-ai/rosetta) (SafeTensors, 1.48 GB, Apache-2.0) · [mirror](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-adapter/adapter_model.safetensors) |
 | **Rosetta-Fast** | A separate adapter that answers directly, in about 250 to 315 tokens per function. | Tinker checkpoint, see [Quick start](#quick-start) |
 | **Rosetta-Repair** | Not a separate model. An optional counterexample-guided repair loop (CEGAR) that gives Rosetta up to two more turns, with feedback from running its output against the stripped binary. It never sees the true signature. | `--cegar_turns 3`, see [Quick start](#quick-start) |
-| **Datasets** | 5,908 training tasks, 232 dev tasks and 10 frozen evaluation splits (JSONL, 20.7 MB). | [Hugging Face](https://huggingface.co/datasets/rexion-ai/rosetta-datasets) |
+| **Datasets** | 5,908 training tasks, 232 dev tasks and 10 frozen evaluation splits (JSONL, 59.1 MB uncompressed). | [Hugging Face](https://huggingface.co/datasets/rexion-ai/rosetta-datasets) |
 
 ## Results
 
@@ -149,7 +149,7 @@ More effort does not help the base model. At high effort it falls to 72.87%, wit
 
 For scale, the published single-pass score of DeepSeek-V4 on IDA Pro is 71.95%. On Track A, where the open models get identical input, Rosetta scores 78.20% and SK2Decompile-6.7B 58.99%.
 
-### Unseen functions and frontier APIs
+### Unseen functions and frontier models
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/ood454_dark.png">
@@ -158,9 +158,9 @@ For scale, the published single-pass score of DeepSeek-V4 on IDA Pro is 71.95%. 
 
 OOD-454 pools four suites that are not in any public benchmark. Rosetta matches the binary on 91.41% of the builds, against 87.67% for the base model: +3.74 points (95% CI +0.66 to +6.77).
 
-All frontier APIs (Claude Opus 5.5, GPT-6 Astra) and flagship open-weight models (DeepSeek-V4-Pro, DeepSeek-V4.1-Flash, GLM-5.4, run at high effort with a 65K token cap and 0 API errors) received the same blind Ghidra prompt and verifier. As part of compilation, any duplicate `typedef struct` definitions already supplied in the task preamble are stripped uniformly across all models so every system is scored on C semantics rather than header re-declaration formatting.
+All frontier APIs (Claude Opus 5.5, GPT-6 Astra) and flagship open-weight models (DeepSeek-V4-Pro, DeepSeek-V4.1-Flash, GLM-5.4, run at high effort with a 65,536-token output cap and 0 API errors) received the same blind Ghidra prompt and verifier. As part of compilation, any duplicate `typedef struct` definitions already supplied in the task preamble are stripped uniformly across all models so every system is scored on C semantics rather than header re-declaration formatting.
 
-At 26B (3.4B active), Rosetta (91.41%) ties ~750B GLM-5.4 (91.41%, `415/454` each, `p_cluster = 1.00`) and GPT-6 Astra (91.41%) at 28x smaller total size, and sits within 1.76 to 1.98 points of 1.6T DeepSeek-V4-Pro (93.17%, `p_cluster = 0.183`, n.s.) and 552B DeepSeek-V4.1-Flash (93.39%, `p_cluster = 0.189`, n.s.), behind Claude Opus 5.5 (94.93%).
+At 26.4B total (3.4B active), Rosetta (91.41%) ties ~750B GLM-5.4 (91.41%, `415/454` each) at 28x smaller total size as well as GPT-6 Astra (91.41%), and sits within 1.76 to 1.98 points of 1.6T DeepSeek-V4-Pro (93.17%) and 552B DeepSeek-V4.1-Flash (93.39%, both differences not statistically significant under 169-function clustering), behind Claude Opus 5.5 (94.93%).
 
 Of the 136 functions here whose binary crashes under ASan, Rosetta's output still crashes on 127, tied with 552B DeepSeek-V4.1-Flash (127), ahead of GPT-6 Astra (126), Claude Opus 5.5 (125), and the base model (123), and within 1 to 2 crashes of GLM-5.4 (128) and DeepSeek-V4-Pro (129).
 
@@ -215,7 +215,7 @@ This part needs no API key.
 ```bash
 pip install -e ".[dev]"
 
-# Training data and the 10 evaluation splits (20.7 MB)
+# Training data and the 10 evaluation splits (20.7 MB compressed / 59.1 MB uncompressed)
 mkdir -p datasets_built
 curl -fL https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-v8-datasets.tar.gz | tar -xz -C datasets_built
 # or: hf download rexion-ai/rosetta-datasets --repo-type dataset --local-dir datasets_built
@@ -286,6 +286,7 @@ Documentation: [overview](docs/README.md) · [definitions](docs/definitions.md) 
   title         = {Rosetta: Reinforcement Learning for Binary Decompilation via Differential Execution},
   author        = {Chandelkar, Rahul},
   year          = {2026},
+  month         = dec,
   eprint        = {2612.12500},
   archivePrefix = {arXiv},
   primaryClass  = {cs.AI},
