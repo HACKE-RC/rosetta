@@ -75,7 +75,11 @@ def _dedup_typedefs(code: str, extra_deps: str) -> str:
     if not code or not extra_deps or not extra_deps.strip():
         return code
     dep_names: set[str] = set()
-    for m in re.finditer(r"\btypedef\s+struct\b[^;]*\}\s*([A-Za-z_][A-Za-z0-9_]*)\s*;", extra_deps, flags=re.S):
+    for m in re.finditer(
+        r"\btypedef\s+struct(?:\s+[A-Za-z_][A-Za-z0-9_]*)?\s*\{[^{}]*\}\s*([A-Za-z_][A-Za-z0-9_]*)\s*;",
+        extra_deps,
+        flags=re.S,
+    ):
         dep_names.add(m.group(1))
     for m in re.finditer(r"\bstruct\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{", extra_deps):
         dep_names.add(m.group(1))
@@ -84,13 +88,13 @@ def _dedup_typedefs(code: str, extra_deps: str) -> str:
     out = code
     for name in dep_names:
         out = re.sub(
-            rf"\btypedef\s+struct\b[^;]*\}}\s*{re.escape(name)}\s*;",
+            rf"\btypedef\s+struct(?:\s+[A-Za-z_][A-Za-z0-9_]*)?\s*\{{[^{{}}]*\}}\s*{re.escape(name)}\s*;",
             "",
             out,
             flags=re.S,
         )
         out = re.sub(
-            rf"\bstruct\s+{re.escape(name)}\s*\{{[^}}]*\}}\s*;",
+            rf"\bstruct\s+{re.escape(name)}\s*\{{[^{{}}]*\}}\s*;",
             "",
             out,
             flags=re.S,
