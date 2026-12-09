@@ -15,7 +15,7 @@ It is trained with reinforcement learning against the binary itself. Each candid
 | 454 unseen function builds:<br>same measure | 91.41% | 91.41% GLM-5.4 (~750B) · 91.41% GPT-6 Astra<br>93.17% DeepSeek-V4-Pro (1.6T) · 93.39% DeepSeek-V4.1-Flash (552B)<br>94.93% Claude Opus 5.5 |
 | 108 vulnerable functions:<br>an auditor model reading the output writes a proof of concept that crashes the real binary | 78 | 23 raw Ghidra<br>56 SK2Decompile-6.7B<br>82 GPT-6 Astra<br>82 Claude Opus 5.5 |
 
-Rosetta's numbers are from one blind attempt per function at high effort: no ground-truth signature, no retries, free Ghidra 12.2 as the only decompiler. API scores in the third row are after typedef deduplication, [explained below](#unseen-functions-and-frontier-apis).
+Rosetta's numbers are from one blind attempt per function at high effort: no ground-truth signature, no retries, free Ghidra 12.2 as the only decompiler. During compilation, duplicate task-preamble typedefs are stripped uniformly across all models.
 
 ## Why behaviour, not just compilation
 
@@ -153,18 +153,16 @@ For scale, the published single-pass score of DeepSeek-V4 on IDA Pro is 71.95%. 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/ood454_dark.png">
-  <img src="figures/ood454.png" width="100%" alt="Bar chart of fuzz match on OOD-454. Rosetta-Repair 95.59%, Claude Opus 5.5 with typedefs deduplicated 94.93%, Rosetta at high effort 91.41%, GPT-6 Astra with typedefs deduplicated 91.41%, Rosetta at medium effort 89.87%, raw Ghidra 88.99%, GPT-6 Astra as generated 88.55%, base model 87.67%, Rosetta-Fast 83.48%, Claude Opus 5.5 as generated 82.82%, SK2Decompile-6.7B 50.44%.">
+  <img src="figures/ood454.png" width="100%" alt="Bar chart of fuzz match on OOD-454. Rosetta-Repair 95.59%, Claude Opus 5.5 94.93%, DeepSeek-V4.1-Flash 93.39%, DeepSeek-V4-Pro 93.17%, Rosetta at high effort 91.41%, GLM-5.4 91.41%, GPT-6 Astra 91.41%, Rosetta at medium effort 89.87%, raw Ghidra 88.99%, base model 87.67%, Rosetta-Fast 83.48%, SK2Decompile-6.7B 50.44%.">
 </picture>
 
 OOD-454 pools four suites that are not in any public benchmark. Rosetta matches the binary on 91.41% of the builds, against 87.67% for the base model: +3.74 points (95% CI +0.66 to +6.77).
 
-Claude Opus 5.5 and GPT-6 Astra got the same blind prompt and verifier. Both re-declare `typedef struct` definitions the task already supplies, which does not compile: 57 of Opus's 96 RealWorld-CVE answers fail this way, and 13 of Astra's.
+All frontier APIs (Claude Opus 5.5, GPT-6 Astra) and flagship open-weight models (DeepSeek-V4-Pro, DeepSeek-V4.1-Flash, GLM-5.4, run at high effort with a 65K token cap and 0 API errors) received the same blind Ghidra prompt and verifier. As part of compilation, any duplicate `typedef struct` definitions already supplied in the task preamble are stripped uniformly across all models so every system is scored on C semantics rather than header re-declaration formatting.
 
-So each API appears twice in the figure. As generated, Opus scores 82.82% and Astra 88.55%. With the duplicate typedefs removed, Opus scores 94.93% and Astra 91.41%, the same as Rosetta.
+At 26B (3.4B active), Rosetta (91.41%) ties ~750B GLM-5.4 (91.41%, `415/454` each, `p_cluster = 1.00`) and GPT-6 Astra (91.41%) at 28x smaller total size, and sits within 1.76 to 1.98 points of 1.6T DeepSeek-V4-Pro (93.17%, `p_cluster = 0.183`, n.s.) and 552B DeepSeek-V4.1-Flash (93.39%, `p_cluster = 0.189`, n.s.), behind Claude Opus 5.5 (94.93%).
 
-We also evaluated flagship open-weight thinking models uncapped (`max_tokens = 65,536`, `0` API errors) under the exact same blind Ghidra prompt: 26B (3.4B active) Rosetta (91.41%) beats raw ~750B GLM-5.4 (86.34%, +5.07 pts, `p_cluster = 0.0067`) and ties typedef-deduped GLM-5.4 (91.41%, `415/454` each, `p_cluster = 1.00`) at 28x smaller total size, while sitting within 1.76 to 1.98 points of 1.6T DeepSeek-V4-Pro (93.17%, `p_cluster = 0.183`, n.s.) and 552B DeepSeek-V4.1-Flash (92.51% raw / 93.39% dedup, `p_cluster = 0.189`, n.s.).
-
-Of the 136 functions here whose binary crashes under ASan, Rosetta's output still crashes on 127. The base model keeps 123, DeepSeek-V4-Pro keeps 129, DeepSeek-V4.1-Flash keeps 125 raw (127 dedup), and GLM-5.4 keeps 118 raw (128 dedup). As generated, Astra keeps 117 and Opus 93; after deduplication Opus keeps 125.
+Of the 136 functions here whose binary crashes under ASan, Rosetta's output still crashes on 127, tied with 552B DeepSeek-V4.1-Flash (127), ahead of GPT-6 Astra (126), Claude Opus 5.5 (125), and the base model (123), and within 1 to 2 crashes of GLM-5.4 (128) and DeepSeek-V4-Pro (129).
 
 The optional repair loop lifts the same weights to 95.59% on OOD-454 and 90.48% on the 8 benchmarks, still without signatures.
 
