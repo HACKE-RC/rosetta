@@ -2,7 +2,7 @@
 
 **Reinforcement Learning for Binary Decompilation via Differential Execution**
 
-[Paper](PAPER.pdf) · [Project page](https://rosetta.rcx86.me/) · [Model](https://huggingface.co/rexion-ai/rosetta) · [Datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets)
+[arXiv](https://arxiv.org/abs/2612.12500) · [Paper PDF](PAPER.pdf) · [Project page](https://rosetta.rcx86.me/) · [Model](https://huggingface.co/rexion-ai/rosetta) · [Datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets)
 
 Rosetta rewrites Ghidra's decompiler output into readable C that behaves like the original binary. It is an open-weight LoRA adapter for Inkling-2-Mini (26.4B parameters, 3.4B active).
 
@@ -284,13 +284,14 @@ Documentation: [overview](docs/README.md) · [definitions](docs/definitions.md) 
 ## Citation
 
 ```bibtex
-@misc{chandelkar2026rosetta,
-  title  = {Rosetta: Reinforcement Learning for Binary Decompilation via Differential Execution},
-  author = {Chandelkar, Rahul},
-  year   = {2026},
-  month  = dec,
-  note   = {Rosetta technical report (Rosetta, Rosetta-Fast, and Rosetta-Repair)},
-  url    = {https://rosetta.rcx86.me/}
+@article{chandelkar2026rosetta,
+  title         = {Rosetta: Reinforcement Learning for Binary Decompilation via Differential Execution},
+  author        = {Chandelkar, Rahul},
+  year          = {2026},
+  eprint        = {2612.12500},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2612.12500}
 }
 ```
 
