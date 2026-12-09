@@ -12,7 +12,7 @@ It is trained with reinforcement learning against the binary itself. Each candid
 | --- | ---: | --- |
 | HumanEval-Decompile from stripped binaries:<br>the output passes the unit tests | 86.59% | 76.83% base model<br>71.95% DeepSeek-V4 on IDA Pro (published) |
 | 8 benchmarks, 1,481 functions:<br>the output behaves like the binary under fuzzing | 81.09% | 73.19% base model<br>57.60% SK2Decompile-6.7B |
-| 454 unseen function builds:<br>same measure | 91.41% | 91.41% GPT-6 Astra<br>94.93% Claude Opus 5.5 |
+| 454 unseen function builds:<br>same measure | 91.41% | 88.33% DeepSeek-V4.1-Flash (552B)<br>86.34% GLM-5.4 (~750B)<br>91.41% GPT-6 Astra · 94.93% Claude Opus 5.5 |
 | 108 vulnerable functions:<br>an auditor model reading the output writes a proof of concept that crashes the real binary | 78 | 23 raw Ghidra<br>56 SK2Decompile-6.7B<br>82 GPT-6 Astra<br>82 Claude Opus 5.5 |
 
 Rosetta's numbers are from one blind attempt per function at high effort: no ground-truth signature, no retries, free Ghidra 12.2 as the only decompiler. API scores in the third row are after typedef deduplication, [explained below](#unseen-functions-and-frontier-apis).
@@ -162,7 +162,9 @@ Claude Opus 5.5 and GPT-6 Astra got the same blind prompt and verifier. Both re-
 
 So each API appears twice in the figure. As generated, Opus scores 82.82% and Astra 88.55%. With the duplicate typedefs removed, Opus scores 94.93% and Astra 91.41%, the same as Rosetta.
 
-Of the 136 functions here whose binary crashes under ASan, Rosetta's output still crashes on 127. The base model keeps 123. As generated, Astra keeps 117 and Opus 93; after deduplication Opus keeps 125.
+We also evaluated flagship open-weight thinking models under the exact same blind Ghidra prompt and 16K token budget (`0` API errors; raw and typedef-deduped scores are identical): 26B (3.4B active) Rosetta (91.41%) beats DeepSeek-V4.1-Flash (552B, 88.33%, +3.08 pts, clustered 95% CI [+0.22, +6.03], `p_cluster = 0.0544`), GLM-5.4 (~750B, 86.34%, +5.07 pts, clustered 95% CI [+1.74, +8.59], `p_cluster = 0.0067`), and DeepSeek-V4-Pro (1.6T, 76.87%, +14.54 pts, clustered 95% CI [+10.87, +18.24], `p_cluster < 1e-4`, where 98/454 functions hit the 16K cap while still thinking).
+
+Of the 136 functions here whose binary crashes under ASan, Rosetta's output still crashes on 127. The base model keeps 123, DeepSeek-V4.1-Flash keeps 121, GLM-5.4 keeps 118, and DeepSeek-V4-Pro keeps 105. As generated, Astra keeps 117 and Opus 93; after deduplication Opus keeps 125.
 
 The optional repair loop lifts the same weights to 95.59% on OOD-454 and 90.48% on the 8 benchmarks, still without signatures.
 

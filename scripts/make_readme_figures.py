@@ -58,20 +58,23 @@ THEMES: dict[str, Theme] = {
 OOD454 = [
     ("Rosetta-Repair", "Rosetta with up to two repair turns", 95.59, "repair"),
     ("Claude Opus 5.5", "medium reasoning, typedefs deduplicated", 94.93, "frontier"),
-    ("Rosetta", "high effort", 91.41, "ours"),
+    ("Rosetta", "26B (3.4B active), high effort", 91.41, "ours"),
     ("GPT-6 Astra", "medium reasoning, typedefs deduplicated", 91.41, "frontier"),
     ("Rosetta", "medium effort", 89.87, "ours"),
     ("Raw Ghidra", "no rewriting", 88.99, "other"),
     ("GPT-6 Astra", "medium reasoning, as generated", 88.55, "frontier"),
+    ("DeepSeek-V4.1-Flash", "552B (16B active), high effort", 88.33, "frontier"),
     ("Base model", "no adapter, high effort", 87.67, "other"),
+    ("GLM-5.4", "~750B MoE, high effort", 86.34, "frontier"),
     ("Rosetta-Fast", "no thinking", 83.48, "ours"),
     ("Claude Opus 5.5", "medium reasoning, as generated", 82.82, "frontier"),
+    ("DeepSeek-V4-Pro", "1.6T (49B active), high effort", 76.87, "frontier"),
     ("SK2Decompile-6.7B", "open-weight decompiler", 50.44, "other"),
 ]
 OOD454_LEGEND = [
     ("ours", "Rosetta, single pass"),
     ("repair", "Rosetta with repair loop"),
-    ("frontier", "Frontier APIs"),
+    ("frontier", "Frontier & flagship open models"),
     ("other", "Open decompilers and controls"),
 ]
 
