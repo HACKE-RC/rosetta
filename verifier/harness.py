@@ -893,6 +893,9 @@ def generate_forkserver_driver_c(
 #include <unistd.h>
 #include <sys/wait.h>
 #include <signal.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 
 {deps_block}
 
@@ -1139,6 +1142,10 @@ static void run_one_case(const uint8_t *buf, size_t len, int out_fd) {{
 }}
 
 int main(void) {{
+#ifdef __linux__
+    /* Suppress kernel core-dump pipe handlers (e.g. Ubuntu apport) on expected child crashes. */
+    prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+#endif
     uint32_t n_cases = 0;
     if (!read_all(STDIN_FILENO, &n_cases, sizeof(n_cases))) return 2;
     if (n_cases > 2048) return 2;

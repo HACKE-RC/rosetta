@@ -1,285 +1,176 @@
-# Rosetta
+# Rosetta-GLM-5.3-Flash
 
-**Reinforcement Learning for Binary Decompilation via Differential Execution**
+**Reinforcement Learning for Binary Decompilation on GLM-5.3-Flash**
 
-[Paper](PAPER.pdf) · [Project page](https://rosetta.rcx86.me/) · [Model](https://huggingface.co/rexion-ai/rosetta) · [Datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets)
+[Base Rosetta Paper](PAPER.pdf) · [Project page](https://rosetta.rcx86.me/) · [Fireworks Model](https://app.fireworks.ai/models/rcx86/rosetta-glm53-s2-s90-best-s0030) · [Weights (tar.zst, 3.65 GiB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) · [Datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets)
 
-Rosetta rewrites Ghidra's decompiler output into readable C that behaves like the original binary. It is an open-weight LoRA adapter for Inkling-2-Mini (26.4B parameters, 3.4B active).
+This branch adds **Rosetta-GLM-5.3-Flash**, a rank-32 LoRA adapter for `zai-org/GLM-5.3-Flash` (320B total parameters, 18B active MoE) trained on the Rosetta binary decompilation corpus with no firmware data. It uses the same sandboxed differential-execution verifier as the `Inkling-2-Mini` release on `main`: every candidate C function is compiled with ASan and UBSan and fuzzed next to the original binary, including on inputs that crash.
 
-It is trained with reinforcement learning against the binary itself. Each candidate is compiled and fuzzed next to the original under AddressSanitizer, and the reward is how closely the two agree, including on inputs that crash.
-
-| What was measured | Rosetta | For comparison |
+| What was measured | Rosetta-GLM-5.3-Flash<br>(Stage-2, high) | For comparison |
 | --- | ---: | --- |
-| HumanEval-Decompile from stripped binaries:<br>the output passes the unit tests | 86.59% | 76.83% base model<br>71.95% DeepSeek-V4 on IDA Pro (published) |
-| 8 benchmarks, 1,481 functions:<br>the output behaves like the binary under fuzzing | 81.09% | 73.19% base model<br>57.60% SK2Decompile-6.7B |
-| 454 unseen function builds:<br>same measure | 91.41% | 91.41% GPT-6 Astra<br>94.93% Claude Opus 5.5 |
-| 108 vulnerable functions:<br>an auditor model reading the output writes a proof of concept that crashes the real binary | 78 | 23 raw Ghidra<br>56 SK2Decompile-6.7B<br>82 GPT-6 Astra<br>82 Claude Opus 5.5 |
+| HumanEval-Decompile from stripped binaries:<br>passes the unit tests (Track B Re-exe) | **94.21%** | 90.40% base GLM-5.3-Flash (high)<br>86.59% Rosetta Inkling-2-Mini (high) |
+| HumanEval-Decompile Track B:<br>matches the binary on every fuzz input | **92.68%** | 88.11% base GLM-5.3-Flash (high)<br>83.54% Rosetta Inkling-2-Mini (high) |
+| 8 benchmarks, 1,481 functions:<br>matches the binary under fuzzing | **86.43%** | 77.65% base GLM-5.3-Flash (low)<br>81.09% Rosetta Inkling-2-Mini (high)<br>57.60% SK2Decompile-6.7B |
+| 454 unseen function builds (OOD-454):<br>same measure | **92.51%** | 88.33% base GLM-5.3-Flash (high)<br>91.41% Rosetta Inkling-2-Mini (high)<br>91.41% GPT-6 Astra (typedefs deduped)<br>94.93% Claude Opus 5.5 (typedefs deduped) |
+| 136 unseen crashing builds:<br>the rewritten C still crashes under ASan | **127 / 136** | 118 base GLM-5.3-Flash (high)<br>127 Rosetta Inkling-2-Mini (high)<br>117 GPT-6 Astra (raw)<br>125 Claude Opus 5.5 (typedefs deduped) |
 
-Rosetta's numbers are from one blind attempt per function at high effort: no ground-truth signature, no retries, free Ghidra 12.2 as the only decompiler. API scores in the third row are after typedef deduplication, [explained below](#unseen-functions-and-frontier-apis).
+All Rosetta-GLM-5.3-Flash numbers come from one blind greedy attempt per function (`temperature=0.0`, `k=1`, high reasoning effort): no ground-truth signature, no retries, and free Ghidra 12.2 as the only decompiler. The full training run (60 Stage-1 steps plus 40 Stage-2 steps, checkpoint selected at cumulative step 90) ran on Fireworks Free Serverless Training for `$0.00` in GPU compute.
 
-## Why behaviour, not just compilation
+## Why a larger backbone
 
-LLM decompilers turn Ghidra's output into C that compiles and reads well but often behaves differently from the binary. For a security auditor the worst case is a model that quietly fixes the bug.
+The `Inkling-2-Mini` adapter on `main` (26.4B total, 3.4B active) already reaches 86.59% on HumanEval Track B and 91.41% on OOD-454. Where it struggles is long `-O2` and `-O3` functions with tangled control flow, multi-pointer ABIs, and ARM64 disassembly where one misread register breaks the whole function.
 
-Take an unbounded base64 `=` scanner from our CVE suite (CWE-125). Its loop never compares the index with the buffer length, so a buffer with too few `=` bytes is read past its end.
+Moving the same RLVR setup onto `GLM-5.3-Flash` (320B total, 18B active) lifts single-pass Track B re-executability from 86.59% to 94.21% (+7.62 points) while generating 43% fewer tokens per function (4,983 vs. 8,783). On the 1,481-function 8-benchmark suite it goes from 81.09% to 86.43% (+5.34 points, 1.56x fewer tokens). On OOD-454 it reaches 92.51% (420/454), pulling past base GLM-5.3-Flash by +4.19 points (169-function clustered 95% CI +1.77 to +6.79, `p_cluster = 0.0019`), past raw Claude Opus 5.5 (82.82%), and past GPT-6 Astra even after duplicate-typedef cleanup (91.41%).
 
-Compiled at `-O2`, stripped and decompiled by Ghidra 12.2, this is what a model has to work from:
+It is not a magic bullet. On OOD-454, Claude Opus 5.5 after typedef deduplication is still higher (94.93% vs. 92.51%). On RealWorld-CVE specifically, the smaller Inkling adapter actually edges out GLM-5.3-Flash by a couple of functions (92.71% vs. 89.58%), mostly because GLM-5.3-Flash's main gains landed on Crash-Parity (96.67%, 54/54 crashes preserved) and ARM64 (92.22%, up from 88.33%).
 
-```c
-int func0(long param_1,int param_2,int param_3)
-{
-  int iVar1;
-  int iVar2;
-  if ((param_2 < 1) || (param_3 < 1)) {
-    return 0;
-  }
-  iVar2 = 0;
-  iVar1 = 0;
-  do {
-    if (*(char *)(param_1 + iVar1) == '=') {
-      iVar2 = iVar2 + 1;
-    }
-    iVar1 = iVar1 + 1;
-  } while (iVar2 < param_3);
-  return iVar1;
-}
-```
+## Checkpoints and weights
 
-LLM4Decompile-6.7B returns tidy C with a bounds check the binary never had, `i < len`. On the 6 inputs that crash the binary, this version stops at the end of the buffer and returns normally:
+The adapter is a rank-32 LoRA (`lora_alpha=32`, 1,244 bfloat16 tensors across 8 SafeTensors shards, 4.8 GB uncompressed, Apache-2.0) covering attention, dense MLP, and MoE expert layers (`w1`, `w2`, `w3`).
 
-```c
-int func0(char *str, int len, int n)
-{
-    int i, j;
-    for (i = 0, j = 0; i < len && j < n; i++) {
-        if (str[i] == '=')
-            j++;
-    }
-    return i;
-}
-```
-
-Rosetta returns clean C with the same unbounded loop. It crashes on all 6 inputs:
-
-```c
-int func0(const char *s, int a, int n)
-{
-    int i, count;
-    if (a < 1 || n < 1)
-        return 0;
-    i = 0;
-    count = 0;
-    do {
-        if (s[i] == '=')
-            count++;
-        i++;
-    } while (count < n);
-    return i;
-}
-```
-
-Nothing in the second listing tells an auditor that a check was invented. That is why Rosetta is trained and scored by running its output against the binary.
-
-## How it works
-
-Every candidate goes through the same four-gate verifier in training and in evaluation. Untrusted code is compiled and run only inside a `bubblewrap` sandbox.
-
-1. A static AST check rejects cheating before anything is compiled: forbidden headers and calls, inline assembly, macro tricks, oversized lookup tables.
-2. The candidate is built with ASan and UBSan and fuzzed against the reference. Return values, output buffers and termination status must match exactly, and where the original crashes the candidate must crash too.
-3. Readability earns reward only when behaviour matches on every input.
-4. Struct fields, types and helper calls that are not in the Ghidra output, the provided headers or the C standard library are penalized.
-
-Post-training has four stages on a rank-32 LoRA: reinforcement learning with GSPO, self-distillation from a privileged teacher (Decomp-SDPO), KL-anchored GSPO, and a final length-calibrated KL-GSPO stage.
-
-The corpus has 5,908 tasks. An [audit](audits/v8_leakage_audit.json) found no duplicates or near-duplicates of them in any of the 10 evaluation files.
-
-More detail: [verifier spec](docs/grading.md) and [training](docs/training.md).
-
-## Models and data
-
-| | What it is | Where to get it |
+| Artifact | Location | Notes |
 | --- | --- | --- |
-| **Rosetta** | The main adapter (rank-32 LoRA). It reasons before answering, and an effort dial sets how long: low, medium or high (`--effort 0.35`, `0.55`, `0.95`). | [Hugging Face](https://huggingface.co/rexion-ai/rosetta) (SafeTensors, 1.42 GB, Apache-2.0) · [mirror](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-adapter/adapter_model.safetensors) |
-| **Rosetta-Fast** | A separate adapter that answers directly, in about 250 to 315 tokens per function. | Tinker checkpoint, see [Quick start](#quick-start) |
-| **Rosetta-Repair** | Not a separate model. An optional counterexample-guided repair loop (CEGAR) that gives Rosetta up to two more turns, with feedback from running its output against the stripped binary. It never sees the true signature. | `--cegar_turns 3`, see [Quick start](#quick-start) |
-| **Datasets** | 5,908 training tasks, 232 dev tasks and 10 frozen evaluation splits (JSONL, 20.7 MB). | [Hugging Face](https://huggingface.co/datasets/rexion-ai/rosetta-datasets) |
+| **Fireworks public model** | `accounts/rcx86/models/rosetta-glm53-s2-s90-best-s0030` | Public serverless LoRA on Fireworks AI, ready to call directly |
+| **Raw SafeTensors tarball** | [rosetta-glm53-s2-s90-best-s0030.tar.zst](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) | 3.65 GiB, SHA-256 `c0bb8d4da0354fb99458901a2f388c6edb203ee749973b6dd1e821316dc25b5f` |
+| **Resumable DCP state (Stage-2 s90)** | `rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030` | Fireworks `--init_state` path for `$0` eval or downstream RLVR |
+| **Resumable DCP state (Stage-1 s60)** | `rcx86/run-2fbb2f419260496b9f4faf27945ef5fc/st-best-s0060` | Shorter-thinking companion (2,797 tok/fn on Track B, 91.77% Re-exe) |
+| **Datasets** | [rexion-ai/rosetta-datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets) | Same 5,908-task leak-audited training corpus and 10 frozen eval splits |
+
+**MoE adapter format note:** Fireworks exports MoE expert LoRAs in its `shared_outer_v1` layout (`adapter_config.json`), where `w1.lora_A`, `w3.lora_A`, and `w2.lora_B` are shared across all 288 experts rather than duplicated 288 times. Attention and dense MLP weights use standard 2D PEFT shapes. See [docs/glm53_flash.md](docs/glm53_flash.md#checkpoint-layout) for exact tensor shapes and conversion notes before loading outside Fireworks.
 
 ## Results
 
-Every row is one blind attempt per function, except Rosetta-Repair, which takes several turns and is listed apart in italics. Per-benchmark tables, significance tests and ablations are in [docs/results.md](docs/results.md).
+Every row below is one blind greedy attempt per function with budget forcing (`bf_max_tokens=1600`), except `Rosetta-Repair`, which takes up to three blind turns and sits apart in italics. Full per-split numbers, paired confidence intervals, and training curves are in [docs/glm53_flash.md](docs/glm53_flash.md).
 
-| Term | Meaning |
-| --- | --- |
-| Blind | The true function signature is withheld. The model sees `func0`, Ghidra's pseudo-C and metadata read from the stripped binary. |
-| Single pass | One greedy attempt at temperature 0, with no retries, reranking, or compiler and test feedback. |
-| Re-exe | Share of functions that compile and pass the benchmark's own unit tests. The usual HumanEval-Decompile metric. |
-| Fuzz match | Share of functions that agree with the reference on every fuzz input under ASan and UBSan: return value, output buffers, and whether it crashes. |
-| Track A, Track B | The same 656 HumanEval-Decompile tasks with two inputs. Track A is the public Ghidra text only. Track B recompiles and strips the binaries, decompiles them with Ghidra 12.2 and adds disassembly. |
-| 8 benchmarks | HumanEval, MBPP, GitHub-2025, ExeBench, Zero-Contam, Crash-Parity, ARM64 and RealWorld-CVE: 1,481 functions. |
-| OOD-454 | The four suites outside public benchmarks: RealWorld-CVE (96), Zero-Contam (118), Crash-Parity (60) and ARM64 (180). 454 builds of 169 functions. |
-| Base | Inkling-2-Mini without the adapter, with Rosetta's prompt and effort setting. Both use budget forcing: when thinking reaches the token limit it is closed and the model must answer. |
+### Main benchmarks
 
-| System | Track B<br>Re-exe | Track B<br>fuzz match | Track B<br>tokens | Track A<br>Re-exe | 8 benchmarks<br>fuzz match | OOD-454<br>fuzz match |
+| System | Track B (`656`)<br>Re-exe / Fuzz | Track B<br>Avg tok | Track A (`656`)<br>Re-exe / Fuzz | 8-Bench (`1,481`)<br>Fuzz | 8-Bench<br>Avg tok | OOD-454 (`454`)<br>Fuzz |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Raw Ghidra | 49.85 | 66.01 | | 28.66 | 57.12 | 88.99 |
-| LLM4Decompile-6.7B | | | | 47.26 | 46.66 | 37.44 |
-| SK2Decompile-6.7B | | | | 58.99 | 57.60 | 50.44 |
-| Base, low effort | 76.83 | 77.74 | 5,423 | 63.41 | 73.19 | 86.56 |
-| Base, high effort | 72.87 | 75.61 | 14,402 | | | 87.67 |
-| Rosetta-Fast | 73.63 | 69.05 | 315 | 64.18 | 69.95 | 83.48 |
-| Rosetta, low effort | 85.37 | 81.55 | 2,048 | | | |
-| Rosetta, medium effort | **86.59** | 81.40 | 2,942 | 76.98 | 79.47 | 89.87 |
-| Rosetta, high effort | **86.59** | **83.54** | 8,783 | **78.20** | **81.09** | **91.41** |
-| *Rosetta-Repair* | | | | *88.87* | *90.48* | *95.59* |
+| Raw Ghidra 12.2 | 49.85 / 66.01 | | 28.66 / 35.98 | 57.12 | | 88.99 |
+| SK2Decompile-6.7B | | | 58.99 / 57.47 | 57.60 | | 50.44 |
+| Base GLM-5.3-Flash (low) | 80.64 / 77.29 | 376 | 73.63 / 70.43 | 77.65 | 379 | 87.89 |
+| Base GLM-5.3-Flash (high) | 90.40 / 88.11 | 1,867 | | | | 88.33 |
+| Rosetta Inkling-2-Mini (high) | 86.59 / 83.54 | 8,783 | 78.20 / 74.09 | 81.09 | 7,861 | 91.41 |
+| Rosetta-GLM-5.3-Flash (fast, low s30)* | 82.32 / 79.88 | **155** | 72.71 / 68.75 | 73.33 | **139** | 75.33 |
+| Rosetta-GLM-5.3-Flash (Stage-1, high s60) | 91.77 / 90.09 | 2,797 | 85.52 / 82.62 | 85.08 | 2,635 | 90.75 |
+| **Rosetta-GLM-5.3-Flash (Stage-2, high s90)** | **94.21 / 92.68** | 4,983 | **87.20 / 84.30** | **86.43** | 5,030 | **92.51** |
+| *Rosetta-Repair (Inkling, 3 blind turns)* | | | *88.87 / 88.11* | *90.48* | *3,555* | *95.59* |
 
-Scores are percentages, with the best single-pass score in bold. Tokens are the average generated per function. Blank cells were not run.
+*\*The early low-effort run (`s30`) taught us three failure modes that we fixed before Stage-1: Fireworks' `DEFAULT_LORA_ALPHA=32` reload mismatch when training with `alpha=64`, over-penalizing thinking via `--concise_bonus`, and `--seq_norm_adv` crushing reasoning length on harder OOD functions.*
 
-### Accuracy against tokens
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/humaneval_tokens_dark.png">
-  <img src="figures/humaneval_tokens.png" width="100%" alt="Line chart of HumanEval-Decompile Track B re-executability against average tokens generated per function. Rosetta: 85.37% at 2,048 tokens, 86.59% at 2,942 and at 8,783. Rosetta-Fast: 73.63% at 315. Base model: 76.83% at 5,423 and 72.87% at 14,402.">
-</picture>
-
-Solid lines join effort settings of the same weights. Rosetta-Fast is a separate adapter, so its segment is dashed.
-
-At the same effort setting and prompt, Rosetta passes the tests on 85.37% of Track B tasks and the base model on 76.83%: +8.54 points (95% CI +4.88 to +12.35) while generating 62% fewer tokens.
-
-More effort does not help the base model. At high effort it falls to 72.87%, with 476 of 656 answers hitting the token limit. Rosetta holds 86.59% at medium and high effort, and high effort gives its best fuzz match, 83.54%.
-
-For scale, the published single-pass score of DeepSeek-V4 on IDA Pro is 71.95%. On Track A, where the open models get identical input, Rosetta scores 78.20% and SK2Decompile-6.7B 58.99%.
-
-### Unseen functions and frontier APIs
+### Accuracy against tokens (Track B)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/ood454_dark.png">
-  <img src="figures/ood454.png" width="100%" alt="Bar chart of fuzz match on OOD-454. Rosetta-Repair 95.59%, Claude Opus 5.5 with typedefs deduplicated 94.93%, Rosetta at high effort 91.41%, GPT-6 Astra with typedefs deduplicated 91.41%, Rosetta at medium effort 89.87%, raw Ghidra 88.99%, GPT-6 Astra as generated 88.55%, base model 87.67%, Rosetta-Fast 83.48%, Claude Opus 5.5 as generated 82.82%, SK2Decompile-6.7B 50.44%.">
+  <source media="(prefers-color-scheme: dark)" srcset="figures/glm53_humaneval_tokens_dark.png">
+  <img src="figures/glm53_humaneval_tokens.png" width="100%" alt="Line chart comparing HumanEval-Decompile Track B re-executability against average tokens generated per function for Rosetta-GLM-5.3-Flash, Base GLM-5.3-Flash, and Rosetta Inkling-2-Mini.">
 </picture>
 
-OOD-454 pools four suites that are not in any public benchmark. Rosetta matches the binary on 91.41% of the builds, against 87.67% for the base model: +3.74 points (95% CI +0.66 to +6.77).
+At the same `high` effort prompt, Stage-2 RLVR lifts GLM-5.3-Flash from 90.40% to 94.21% Re-exe (+3.81 points, 164-problem clustered 95% CI +1.37 to +6.40, `p_cluster = 0.005`) and from 88.11% to 92.68% strict fuzz match (+4.57 points, 95% CI +1.98 to +7.16, `p_cluster = 0.0013`). Most of the gain comes at higher optimization levels: `-O1` rises from 88.41% to 95.12%, `-O2` from 86.59% to 91.46%, and `-O3` from 89.63% to 93.90%.
 
-Claude Opus 5.5 and GPT-6 Astra got the same blind prompt and verifier. Both re-declare `typedef struct` definitions the task already supplies, which does not compile: 57 of Opus's 96 RealWorld-CVE answers fail this way, and 13 of Astra's.
+### Unseen functions and frontier APIs (OOD-454)
 
-So each API appears twice in the figure. As generated, Opus scores 82.82% and Astra 88.55%. With the duplicate typedefs removed, Opus scores 94.93% and Astra 91.41%, the same as Rosetta.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/glm53_ood454_dark.png">
+  <img src="figures/glm53_ood454.png" width="100%" alt="Bar chart of fuzz match on OOD-454 showing Rosetta-GLM-5.3-Flash Stage-2 at 92.51% compared with Rosetta Inkling-2-Mini, Base GLM-5.3-Flash, GPT-6 Astra, and Claude Opus 5.5.">
+</picture>
 
-Of the 136 functions here whose binary crashes under ASan, Rosetta's output still crashes on 127. The base model keeps 123. As generated, Astra keeps 117 and Opus 93; after deduplication Opus keeps 125.
+| System | RealWorld-CVE (`96`) | Zero-Contam (`118`) | Crash-Parity (`60`) | ARM64 (`180`) | Pooled OOD-454 (`454`) | Crash pres. (`136`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base GLM-5.3-Flash (high) | 78.12 | 93.22 | 91.67 | 89.44 | 88.33 (`401/454`) | 118 / 136 |
+| Rosetta-GLM-5.3-Flash Stage-1 (s60) | 87.50 | **95.76** | 91.67 | 88.89 | 90.75 (`412/454`) | 124 / 136 |
+| **Rosetta-GLM-5.3-Flash Stage-2 (s90)** | **89.58** | 93.22 | **96.67** | **92.22** | **92.51 (`420/454`)** | **127 / 136** |
+| Rosetta Inkling-2-Mini (high) | 92.71 | **95.76** | 90.00 | 88.33 | 91.41 (`415/454`) | 127 / 136 |
+| GPT-6 Astra (raw / struct-dedup) | 83.33 / 96.88 | 92.37 | 85.00 | 90.00 | 88.55 / 91.41 | 117 / 136 (raw) |
+| Claude Opus 5.5 (raw / struct-dedup) | 40.62 / **97.92** | **97.46** | 91.67 | **92.78** | 82.82 / **94.93** | 93 / 125 of 136 |
 
-The optional repair loop lifts the same weights to 95.59% on OOD-454 and 90.48% on the 8 benchmarks, still without signatures.
+### Integrity checks
 
-### Security audit
+- **Memorization check (164 stripped `-O0` HumanEval functions):** Stage-2 `s90` matches the exact original parameter-name tuple on 34/164 functions (20.73%), essentially identical to untrained base GLM-5.3-Flash (33/164, 20.12%) and made up of generic names like `(a, b)`, `(a, b, c)`, and `(strings, count)`. For contrast, Claude Opus 5.5 reproduces 133/164 (81.10%).
+- **Automated reward-hacking audit ([`audits/glm53_s2_s90_hacking_audit.json`](audits/glm53_s2_s90_hacking_audit.json)):** Across all 2,137 Stage-2 `s90` outputs (Track B + full 8-Bench), the audit found `0` passing forbidden constructs, `0` `#define` aliases, `0` suspicious tricks, and `0` unmatched `exit()` calls (`CLEAN_ZERO_CHEATING`).
 
-This audit tests whether the bug can still be found in the rewritten code. An independent model, Qwen3.8-27B, read each system's output for 186 functions (108 vulnerable, 78 benign), with comments stripped and no prototypes.
+## How it was trained
 
-It had to flag the vulnerable functions, name the CWE and write a proof of concept. A PoC counts only if it crashes the original binary inside the target function under ASan.
+We kept the reward, verifier, and 5,908-task leak-audited corpus (`train_rl_v8.jsonl`, `dev_rl_v4.jsonl`) from `main`, and ran two sequential RLVR stages on Fireworks Serverless Training (`train/train_rl_fireworks.py`, `train/fireworks_utils.py`):
 
-| Auditor reads | Detection F1 | Exact CWE | Verified PoCs (of 108) |
-| --- | ---: | ---: | ---: |
-| Raw Ghidra | 80.0 | 61.1 | 23 |
-| LLM4Decompile-6.7B | 83.4 | 54.6 | 50 |
-| SK2Decompile-6.7B | 87.0 | 63.9 | 56 |
-| Base, high effort | 87.5 | 65.7 | 71 |
-| Rosetta, high effort | 91.6 | **74.1** | 78 |
-| GPT-6 Astra | 90.5 | 65.7 | **82** |
-| Claude Opus 5.5 | **93.8** | 73.1 | **82** |
-| *Original source code* | *93.8* | *75.0* | *75* |
+1. **Stage 1 (steps 0 to 60, best at step 60):** GSPO (`clip=[0.9997, 1.0004]`) with MoE Router Replay (R3) aligned on every single step (`r3_aligned_frac = 1.00` across all 100 cumulative steps), DAPO dynamic resampling, 2-pass budget forcing, `lora_rank=32`, `lora_alpha=32`, `kl_coef=0.0`, `lr=1.5e-5` cosine, `B=12 x G=8`, `v5_reward + v5_hard_oracle`.
+2. **Stage 2 polish (steps 60 to 100, best at step 30 / cumulative step 90):** Warm-started from Stage-1 `st-best-s0060` with a fresh optimizer, lower learning rate (`5e-6` cosine), harder blind prompt mixing (`nosig_prob=0.85`, `param_regs_prob=0.90`, `asm_prob=0.45`), adversarial diff-fuzz mining every 5 steps, and a soft length threshold above 3,000 thinking tokens.
 
-The best score among decompiled outputs is in bold; the last row is a reference. Rosetta's output yields 3.4 times as many verified PoCs as raw Ghidra and 22 more than SK2Decompile-6.7B, and is within 4 of both APIs.
-
-### Why the API comparison is not on HumanEval
-
-Claude Opus 5.5 scores 99.85% and GPT-6 Astra 96.65% Re-exe on HumanEval Track B. HumanEval is public, so we checked how often each model writes back the original parameter names from a stripped `-O0` binary, where no names survive.
-
-| System | All 164 functions | 57 with rare multi-argument names |
-| --- | ---: | ---: |
-| Claude Opus 5.5 | 133 (81.1%) | 41 (71.9%) |
-| Rosetta, high effort | 37 (22.6%) | 3 (5.3%) |
-| Rosetta-Fast | 35 (21.3%) | 1 (1.8%) |
-| Base, low effort | 23 (14.0%) | 2 (3.5%) |
-| GPT-6 Astra | 17 (10.4%) | 2 (3.5%) |
-
-Opus reproduces names such as `(paren_string, returnSize)` that cannot be read from the binary. Rosetta's matches are generic ones such as `(strings, count)`. The API comparison therefore uses OOD-454.
-
-### Readability and reward hacking
-
-- Readability was judged pairwise by Qwen3.8-27B on 60 functions where both candidates match the binary. A win needs both presentation orders to agree. Rosetta beats raw Ghidra 59 to 0 with 1 tie, and SK2Decompile-6.7B 44 to 3 with 13 ties.
-- An automated audit of 6,411 outputs found none that pass by using a forbidden construct, a `#define` alias or an unmatched `exit()` call.
+The training stack and the Fireworks free-tier invariants we had to learn the hard way (the `lora_alpha=32` reload rule, the free checkpoint-sampling path guard, single persistent `asyncio` loop for `FixedConcurrencyController`, and `<=17`-char checkpoint naming) are all documented in [docs/glm53_flash.md](docs/glm53_flash.md).
 
 ## Quick start
 
-You need Python 3.11+ and the system tools listed in [docs/reproduction.md](docs/reproduction.md#prerequisites), chiefly `clang` with the sanitizer runtimes and `bubblewrap`.
+### 1. Install and run offline tests
 
-### Install and test the verifier
-
-This part needs no API key.
+No API key needed for the verifier and Fireworks unit tests.
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev,fireworks]"
 
-# Training data and the 10 evaluation splits (20.7 MB)
+# Download the 5,908 training tasks and 10 frozen eval splits (20.7 MB)
 mkdir -p datasets_built
 curl -fL https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-v8-datasets.tar.gz | tar -xz -C datasets_built
-# or: hf download rexion-ai/rosetta-datasets --repo-type dataset --local-dir datasets_built
 
-PYTHONPATH=. pytest -q tests/
-# 59 passed
+PYTHONPATH=. pytest -q tests/test_fireworks_rl.py tests/test_verifier.py tests/test_wave1_upgrades.py
 ```
 
-### Evaluate the models
-
-Evaluation samples from the checkpoints through Tinker, so it needs a Tinker API key.
+### 2. Evaluate on Fireworks (`$0` free training tier)
 
 ```bash
-export TINKER_API_KEY="<YOUR_TINKER_API_KEY>"
-ROSETTA_CKPT="tinker://d4af99c8-4b02-5a72-b0cb-4183b58439b6:train:0/sampler_weights/rl_v8_he_sota_s60_best_s0045"
-ROSETTA_FAST_CKPT="tinker://d443a532-ded5-574a-ae26-a257db46e736:train:0/sampler_weights/rl_v4_direct_s140_best_s0040"
+export FIREWORKS_API_KEY="<YOUR_FIREWORKS_API_KEY>"
+export FIREWORKS_TRAINING_TIER=free
+export CKPT="rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030"
 
-# Rosetta at medium effort on HumanEval Track B. Expect 86.59% Re-exe.
-PYTHONPATH=. python -u eval/eval_suite.py \
-  --tag rosetta_track_b_e55 --checkpoint "$ROSETTA_CKPT" \
-  --splits humaneval_track_b --workers 8 --max_inflight 24 \
+# HumanEval Track B (656 tasks) -> 94.21% Re-exe / 92.68% Fuzz
+PYTHONPATH=. python -u eval/eval_fireworks.py \
+  --tag glm53_s2_s90_track_b --model glm-5p3-flash --training_tier free \
+  --lora_rank 32 --lora_alpha 32 --init_state "$CKPT" \
+  --reasoning_effort high --max_tokens 16384 --bf_max_tokens 1600 \
+  --max_inflight 24 --workers 4 --http_timeout 600 \
   --no_signature --include_param_regs --include_asm \
-  --thinking_mode --budget_forcing --effort 0.55 --max_tokens 10240
+  --splits humaneval_track_b
 
-# Rosetta-Fast on HumanEval Track B. Expect 73.63% Re-exe at about 315 tokens per function.
-PYTHONPATH=. python -u eval/eval_suite.py \
-  --tag rosetta_fast_track_b --checkpoint "$ROSETTA_FAST_CKPT" \
-  --splits humaneval_track_b --workers 8 --max_inflight 32 \
-  --no_signature --include_param_regs --include_asm \
-  --effort 0.0 --max_tokens 1600
-
-# Rosetta-Repair on OOD-454: up to 3 blind turns on the same Rosetta weights.
-PYTHONPATH=. python -u eval/eval_suite.py \
-  --tag rosetta_repair3_blind --checkpoint "$ROSETTA_CKPT" \
-  --splits realworld_cve,crash_parity,zerocontam,arm64_cross_isa \
+# OOD-454 (454 tasks) -> 92.51% Fuzz (420/454)
+PYTHONPATH=. python -u eval/eval_fireworks.py \
+  --tag glm53_s2_s90_ood454 --model glm-5p3-flash --training_tier free \
+  --lora_rank 32 --lora_alpha 32 --init_state "$CKPT" \
+  --reasoning_effort high --max_tokens 16384 --bf_max_tokens 1600 \
+  --max_inflight 24 --workers 4 --http_timeout 600 \
   --no_signature --include_param_regs \
-  --thinking_mode --budget_forcing --effort 0.55 --max_tokens 10240 \
-  --cegar_turns 3 --hybrid_cegar_effort 0.55 --hybrid_cegar_max_tokens 6144 \
-  --workers 4 --max_inflight 20
+  --splits realworld_cve,zerocontam,crash_parity,arm64_cross_isa
 ```
 
-For high effort use `--effort 0.95 --max_tokens 16384`, which gives 86.59% Re-exe and 83.54% fuzz match on Track B.
+### 3. Reproduce training
 
-[docs/reproduction.md](docs/reproduction.md) covers the full 8-benchmark run, the API baselines, training, the audits and weight export.
+Full Stage-1 and Stage-2 commands (using the auto-resuming supervisor `scripts/run_fw_rl_resilient.py`) are in [docs/glm53_flash.md](docs/glm53_flash.md#reproducing-training-and-evaluation).
 
-## Repository layout
+## What this branch adds
 
 ```text
-rosetta/
-├── PAPER.pdf    technical report
-├── verifier/    sandboxed four-gate verifier: bwrap, ASan/UBSan, differential fuzzer, AST audit
-├── train/       prompts and the GSPO, Decomp-SDPO and CEGAR-RL trainers
-├── eval/        evaluation suite, API harness, statistics, security and reward-hacking audits
-├── data/        Ghidra 12.2 export, Track B pipeline, corpus builders
-├── audits/      leakage audit reports
-├── docs/        definitions, verifier spec, training, full results, reproduction
-├── scripts/     adapter weight export, README figures
-├── figures/     README figures
-└── tests/       59 unit and anti-cheat tests
+rosetta/ (branch: glm-5.3-flash)
+├── train/
+│   ├── fireworks_utils.py       Fireworks Serverless SDK wrapper, GLM-5.3 chat template, R3 alignment, GSPO datums, free-tier guards
+│   └── train_rl_fireworks.py    GSPO + R3 + 2-pass budget-forcing RLVR trainer (zero Tinker dependency)
+├── eval/
+│   ├── eval_fireworks.py        $0 free-tier benchmark evaluator with incremental JSONL caching & blind CEGAR
+│   ├── eval_suite.py            optional Tinker import so Fireworks-only installs work cleanly
+│   └── security_audit_study.py  optional Tinker import so verifier tests pass without Tinker
+├── scripts/
+│   ├── run_fw_rl_resilient.py   auto-resuming supervisor for Fireworks session timeouts / network drops
+│   └── make_readme_figures.py   updated to also render the GLM-5.3-Flash README charts
+├── verifier/
+│   └── harness.py               PR_SET_DUMPABLE=0 on Linux forkserver child to suppress core-dump pipes on expected crashes
+├── audits/
+│   └── glm53_s2_s90_hacking_audit.json  2,137-function reward-hacking audit (CLEAN_ZERO_CHEATING)
+├── docs/
+│   ├── glm53_flash.md           full GLM-5.3-Flash results, training recipe, Fireworks invariants, and adapter layout
+│   └── hf_model_card_glm53.md   ready-to-upload Hugging Face model card for the 8-shard SafeTensors release
+└── tests/
+    └── test_fireworks_rl.py     unit tests for Fireworks utilities, R3 routing, GSPO datums, and billing guards
 ```
 
-Documentation: [overview](docs/README.md) · [definitions](docs/definitions.md) · [verifier spec](docs/grading.md) · [training](docs/training.md) · [full results](docs/results.md) · [reproduction](docs/reproduction.md)
+For the original `Inkling-2-Mini` release (`Rosetta`, `Rosetta-Fast`, `Rosetta-Repair`), see [docs/README.md](docs/README.md) and the `main` branch.
 
-## Citation
+## Citation and license
 
 ```bibtex
 @misc{chandelkar2026rosetta,
@@ -287,13 +178,9 @@ Documentation: [overview](docs/README.md) · [definitions](docs/definitions.md) 
   author = {Chandelkar, Rahul},
   year   = {2026},
   month  = dec,
-  note   = {Rosetta technical report (Rosetta, Rosetta-Fast, and Rosetta-Repair)},
+  note   = {Rosetta technical report and open-weight LoRA adapters (Inkling-2-Mini and GLM-5.3-Flash)},
   url    = {https://rosetta.rcx86.me/}
 }
 ```
 
-Entries for the weights and the datasets are in [CITATION.bib](CITATION.bib).
-
-## License
-
-Code, verifier, LoRA adapters, synthetic benchmarks and documentation are released under Apache-2.0 ([LICENSE](LICENSE)). The upstream `LLM4Binary/decompile-eval` splits are CC0-1.0 and the `jordiae/exebench` wrappers are MIT.
+Additional BibTeX entries for the weights and datasets are in [CITATION.bib](CITATION.bib). Code, verifier, LoRA adapters, synthetic benchmarks, and documentation are released under Apache-2.0 ([LICENSE](LICENSE)). Upstream `LLM4Binary/decompile-eval` splits are CC0-1.0 and `jordiae/exebench` wrappers are MIT.

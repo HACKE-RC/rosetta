@@ -28,6 +28,12 @@ rl = [
     "pyarrow",
     "openai",
 ]
+fireworks = [
+    "fireworks-ai[training]>=1.2.44",
+    "transformers>=4.46",
+    "huggingface_hub",
+    "safetensors",
+]
 emu = [
     "unicorn>=2.1",
     "capstone>=5.0",

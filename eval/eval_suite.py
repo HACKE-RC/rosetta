@@ -27,10 +27,16 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_compl
 from pathlib import Path
 from typing import Any
 
-import tinker
-from tinker import types
-from tinker_cookbook.renderers.tml_v0 import TmlV0Renderer
-from tinker_cookbook.tokenizer_utils import get_tokenizer
+try:
+    import tinker
+    from tinker import types
+    from tinker_cookbook.renderers.tml_v0 import TmlV0Renderer
+    from tinker_cookbook.tokenizer_utils import get_tokenizer
+except ImportError:  # Allow reusing pure verifier/prompt helpers without Tinker installed
+    tinker = None  # type: ignore[assignment]
+    types = None  # type: ignore[assignment]
+    TmlV0Renderer = Any  # type: ignore[misc,assignment]
+    get_tokenizer = None  # type: ignore[assignment]
 
 from verifier.ast_audit import check_forbidden, count_inventions
 from verifier.harness import COMMON_C_HEADERS, GHIDRA_COMPAT_HEADER
@@ -46,16 +52,26 @@ from verifier.sandbox import cleanup_workdir, make_workdir, run_sandboxed, run_s
 from verifier.signatures import extract_c_code, is_truncated_c, parse_c_signature
 from train.prompts import build_cegar_repair_messages, build_cleanup_messages
 from train.task_io import load_jsonl, row_to_nosig_task_spec, row_to_task_spec
-from train.tinker_utils import (
-    BASE_HF_ID,
-    FREE_MODEL_ID,
-    build_inkling_prompt,
-    decode_inkling_response,
-    ensure_tinker_key,
-    get_sampling_client,
-    resolve_client,
-    sample_batch_resilient,
-)
+try:
+    from train.tinker_utils import (
+        BASE_HF_ID,
+        FREE_MODEL_ID,
+        build_inkling_prompt,
+        decode_inkling_response,
+        ensure_tinker_key,
+        get_sampling_client,
+        resolve_client,
+        sample_batch_resilient,
+    )
+except ImportError:
+    BASE_HF_ID = ""
+    FREE_MODEL_ID = ""
+    build_inkling_prompt = None  # type: ignore[assignment]
+    decode_inkling_response = None  # type: ignore[assignment]
+    ensure_tinker_key = None  # type: ignore[assignment]
+    get_sampling_client = None  # type: ignore[assignment]
+    resolve_client = None  # type: ignore[assignment]
+    sample_batch_resilient = None  # type: ignore[assignment]
 
 BENCH_FILES: dict[str, str] = {
     "humaneval": "datasets_built/eval_humaneval.jsonl",

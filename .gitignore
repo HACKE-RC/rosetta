@@ -84,6 +84,10 @@ figures/*
 !figures/humaneval_tokens_dark.png
 !figures/ood454.png
 !figures/ood454_dark.png
+!figures/glm53_humaneval_tokens.png
+!figures/glm53_humaneval_tokens_dark.png
+!figures/glm53_ood454.png
+!figures/glm53_ood454_dark.png
 
 # Secrets & local environment files
 key.txt
