@@ -15,9 +15,10 @@ from train.tinker_utils import ensure_tinker_key
 def main() -> None:
     ap = argparse.ArgumentParser(description="Export & download trained Tinker LoRA checkpoint")
     ap.add_argument("--tinker_path", type=str, default="", help="Downloadable tinker://.../weights/... or external weights path")
-    ap.add_argument("--from_state_path", type=str, default="", help="Optional state checkpoint to export via save_weights_external()")
-    ap.add_argument("--export_name", type=str, default="rl_main_s0080_ext")
-    ap.add_argument("--output_dir", type=str, default="/home/rc/decomp-rl/exported_adapter")
+    ap.add_argument("--from_state_path", type=str, default="", help="Optional state or sampler checkpoint to export via save_weights_external()")
+    ap.add_argument("--base_model", type=str, default="", help="Optional paid base_model override when loading state")
+    ap.add_argument("--export_name", type=str, default="rosetta_v9_ext")
+    ap.add_argument("--output_dir", type=str, default="/home/rc/decomp-rl/exported_adapter_rosetta_v9")
     args = ap.parse_args()
 
     ensure_tinker_key()
@@ -25,13 +26,15 @@ def main() -> None:
     if args.from_state_path and not tinker_path:
         print(f"Loading state {args.from_state_path} and saving external LoRA weights as {args.export_name}...")
         sc = tinker.ServiceClient()
-        tc = sc.create_training_client_from_state(args.from_state_path).result()
+        if args.base_model:
+            tc = sc.create_training_client_from_state(args.from_state_path, base_model=args.base_model).result()
+        else:
+            tc = sc.create_training_client_from_state(args.from_state_path).result()
         ext = tc.save_weights_external(name=args.export_name, ttl_seconds=None).result()
         tinker_path = ext.path
         print(f"Saved external weights -> {tinker_path}")
     if not tinker_path:
         raise SystemExit("Provide either --tinker_path or --from_state_path")
-
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)
     print(f"Downloading {tinker_path} -> {out} ...")

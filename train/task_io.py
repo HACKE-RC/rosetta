@@ -7,8 +7,8 @@ from dataclasses import fields as dataclass_fields
 from pathlib import Path
 from typing import Any
 
-from verifier.reward import TaskSpec
-from verifier.signatures import FuncSignature, ReturnKind, parse_c_signature
+from decomp_verify.reward import TaskSpec
+from decomp_verify.signatures import FuncSignature, ReturnKind, parse_c_signature
 
 _TASK_SPEC_FIELD_NAMES = {f.name for f in dataclass_fields(TaskSpec)}
 
@@ -57,6 +57,7 @@ def _build_task_spec(
     rodata: dict[str, str],
     stack_layout: list[str],
     arch: str,
+    mock_impl_c: str = "",
 ) -> TaskSpec:
     kwargs: dict[str, Any] = {
         "task_id": task_id,
@@ -75,6 +76,8 @@ def _build_task_spec(
     }
     if "rodata" in _TASK_SPEC_FIELD_NAMES:
         kwargs["rodata"] = rodata
+    if "mock_impl_c" in _TASK_SPEC_FIELD_NAMES:
+        kwargs["mock_impl_c"] = mock_impl_c
     if "stack_layout" in _TASK_SPEC_FIELD_NAMES:
         kwargs["stack_layout"] = stack_layout
     if "arch" in _TASK_SPEC_FIELD_NAMES:
@@ -83,12 +86,13 @@ def _build_task_spec(
     ts = TaskSpec(**kwargs)
     if "rodata" not in _TASK_SPEC_FIELD_NAMES:
         setattr(ts, "rodata", rodata)
+    if "mock_impl_c" not in _TASK_SPEC_FIELD_NAMES:
+        setattr(ts, "mock_impl_c", mock_impl_c)
     if "stack_layout" not in _TASK_SPEC_FIELD_NAMES:
         setattr(ts, "stack_layout", stack_layout)
     if "arch" not in _TASK_SPEC_FIELD_NAMES:
         setattr(ts, "arch", arch)
     return ts
-
 
 def row_to_task_spec(row: dict[str, Any], *, ref_target_arch: str = "native") -> TaskSpec | None:
     sig = parse_c_signature(row["ref_code"], target_name=row.get("func_name"), extra_deps=row.get("extra_deps", ""))
@@ -114,8 +118,8 @@ def row_to_task_spec(row: dict[str, Any], *, ref_target_arch: str = "native") ->
         rodata=_normalize_rodata(row.get("rodata")),
         stack_layout=_normalize_stack_layout(row.get("stack_layout")),
         arch=_normalize_arch(row.get("arch")),
+        mock_impl_c=str(row.get("mock_impl_c") or ""),
     )
-
 
 def row_to_nosig_task_spec(row: dict[str, Any], *, ref_target_arch: str = "native") -> TaskSpec:
     """Build a minimal zero-leakage TaskSpec for `--no_signature` binary-only CEGAR.
@@ -153,4 +157,5 @@ def row_to_nosig_task_spec(row: dict[str, Any], *, ref_target_arch: str = "nativ
         rodata=_normalize_rodata(row.get("rodata")),
         stack_layout=_normalize_stack_layout(row.get("stack_layout")),
         arch=_normalize_arch(row.get("arch")),
+        mock_impl_c=str(row.get("mock_impl_c") or ""),
     )

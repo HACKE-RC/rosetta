@@ -1,0 +1,176 @@
+{
+  "eval_files_audited": 12,
+  "eval_split_names": [
+    "dev_firmware_v9.jsonl",
+    "eval_arm64_cross_isa.jsonl",
+    "eval_crash_parity.jsonl",
+    "eval_exebench_test.jsonl",
+    "eval_firmware_fidelity.jsonl",
+    "eval_github2025.jsonl",
+    "eval_humaneval.jsonl",
+    "eval_humaneval_fullabi.jsonl",
+    "eval_humaneval_track_b.jsonl",
+    "eval_mbpp.jsonl",
+    "eval_realworld_cve.jsonl",
+    "eval_zerocontam.jsonl"
+  ],
+  "input_train_rows": 6540,
+  "clean_train_rows": 6540,
+  "dropped_total": 0,
+  "dropped_by_reason": {},
+  "dropped_samples": [],
+  "tid_overlap": 0,
+  "base_id_overlap": 0,
+  "exact_ref_overlap": 0,
+  "exact_ghidra_overlap": 0,
+  "shingle_overlap_ge_070": 0,
+  "max_shingle_jaccard_all": 0.6748,
+  "max_shingle_jaccard_new": 0.1368,
+  "verdict": "CLEAN_ZERO_OVERLAP",
+  "train_v8_rows": 5908,
+  "v9_firmware_train_rows": 632,
+  "v9_firmware_dev_rows": 32,
+  "v9_firmware_eval_rows": 81,
+  "total_train_v9_rows": 6540,
+  "firmware_only_dropped_total": 0,
+  "firmware_only_dropped_by_reason": {},
+  "train_filter_stats": {
+    "input_rows": 644,
+    "dropped_short": 0,
+    "dropped_halt_baddata": 0,
+    "dropped_fidelity": 12,
+    "fidelity_violation_codes": {
+      "dropped_callee": 12
+    },
+    "kept_rows": 632
+  },
+  "eval_filter_stats": {
+    "input_rows": 84,
+    "dropped_short": 0,
+    "dropped_halt_baddata": 0,
+    "dropped_fidelity": 3,
+    "fidelity_violation_codes": {
+      "dropped_callee": 3
+    },
+    "kept_rows": 81
+  },
+  "new_train_stats": {
+    "total_rows": 632,
+    "unique_base_ids": 109,
+    "by_arch": {
+      "aarch64": 426,
+      "x86_64": 206
+    },
+    "by_opt": {
+      "O0": 109,
+      "O1": 212,
+      "O2": 212,
+      "O3": 99
+    },
+    "by_family": {
+      "strided_struct_arrays": 82,
+      "ptr_scaling_parsers": 72,
+      "vla_alloca_stack": 72,
+      "opaque_fun_helpers": 94,
+      "stack_struct_alias": 84,
+      "large_firmware_handlers": 96,
+      "bitmask_canary_and_crash_parity": 48,
+      "goto_cfg_and_boundaries": 84
+    },
+    "length_buckets": {
+      "<500": 12,
+      "500-1500": 278,
+      "1500-4000": 231,
+      "4000-10000": 57,
+      ">=10000": 54
+    },
+    "cues": {
+      "FUN_": 452,
+      "auStack_": 136,
+      "alloca": 42,
+      "goto": 201,
+      "realloc": 0,
+      "0x10": 308,
+      "stack_protector": 221,
+      "callee_summaries": 172
+    }
+  },
+  "dev_stats": {
+    "total_rows": 32,
+    "unique_base_ids": 12,
+    "by_arch": {
+      "aarch64": 23,
+      "x86_64": 9
+    },
+    "by_opt": {
+      "O1": 11,
+      "O2": 21
+    },
+    "by_family": {
+      "opaque_fun_helpers": 6,
+      "stack_struct_alias": 3,
+      "strided_struct_arrays": 2,
+      "ptr_scaling_parsers": 3,
+      "vla_alloca_stack": 3,
+      "goto_cfg_and_boundaries": 5,
+      "large_firmware_handlers": 4,
+      "bitmask_canary_and_crash_parity": 6
+    },
+    "length_buckets": {
+      "<500": 2,
+      "500-1500": 11,
+      "1500-4000": 15,
+      "4000-10000": 3,
+      ">=10000": 1
+    },
+    "cues": {
+      "FUN_": 18,
+      "auStack_": 7,
+      "alloca": 0,
+      "goto": 18,
+      "realloc": 0,
+      "0x10": 11,
+      "stack_protector": 17,
+      "callee_summaries": 6
+    }
+  },
+  "eval_stats": {
+    "total_rows": 81,
+    "unique_base_ids": 28,
+    "by_arch": {
+      "aarch64": 55,
+      "x86_64": 26
+    },
+    "by_opt": {
+      "O1": 27,
+      "O2": 54
+    },
+    "by_family": {
+      "large_firmware_handlers": 11,
+      "bitmask_canary_and_crash_parity": 6,
+      "opaque_fun_helpers": 12,
+      "stack_struct_alias": 11,
+      "strided_struct_arrays": 12,
+      "ptr_scaling_parsers": 12,
+      "vla_alloca_stack": 9,
+      "goto_cfg_and_boundaries": 8
+    },
+    "length_buckets": {
+      "<500": 0,
+      "500-1500": 31,
+      "1500-4000": 39,
+      "4000-10000": 2,
+      ">=10000": 9
+    },
+    "cues": {
+      "FUN_": 58,
+      "auStack_": 24,
+      "alloca": 6,
+      "goto": 32,
+      "realloc": 0,
+      "0x10": 42,
+      "stack_protector": 40,
+      "callee_summaries": 21
+    }
+  }
+}

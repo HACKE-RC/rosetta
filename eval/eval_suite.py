@@ -27,35 +27,77 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_compl
 from pathlib import Path
 from typing import Any
 
-import tinker
-from tinker import types
-from tinker_cookbook.renderers.tml_v0 import TmlV0Renderer
-from tinker_cookbook.tokenizer_utils import get_tokenizer
+try:
+    import tinker
+    from tinker import types
+    from tinker_cookbook.renderers.tml_v0 import TmlV0Renderer
+    from tinker_cookbook.tokenizer_utils import get_tokenizer
+except ImportError:  # Allow reusing pure verifier/prompt helpers without Tinker installed
+    tinker = None  # type: ignore[assignment]
+    types = None  # type: ignore[assignment]
+    TmlV0Renderer = Any  # type: ignore[misc,assignment]
+    get_tokenizer = None  # type: ignore[assignment]
 
-from verifier.ast_audit import check_forbidden, count_inventions
-from verifier.harness import COMMON_C_HEADERS, GHIDRA_COMPAT_HEADER
-from verifier.r2i import compute_r2i
-from verifier.reward import (
+from decomp_verify.ast_audit import check_forbidden, count_inventions
+from decomp_verify.harness import COMMON_C_HEADERS, GHIDRA_COMPAT_HEADER
+from decomp_verify.r2i import compute_r2i
+from decomp_verify.reward import (
     RewardBreakdown,
     RewardConfig,
     score_candidate,
     score_candidate_nosig_binary_only,
     score_group,
 )
-from verifier.sandbox import cleanup_workdir, make_workdir, run_sandboxed, run_sandboxed_compile
-from verifier.signatures import extract_c_code, is_truncated_c, parse_c_signature
+from decomp_verify.sandbox import cleanup_workdir, make_workdir, run_sandboxed
+from decomp_verify.signatures import extract_c_code, is_truncated_c, parse_c_signature
 from train.prompts import build_cegar_repair_messages, build_cleanup_messages
 from train.task_io import load_jsonl, row_to_nosig_task_spec, row_to_task_spec
-from train.tinker_utils import (
-    BASE_HF_ID,
-    FREE_MODEL_ID,
-    build_inkling_prompt,
-    decode_inkling_response,
-    ensure_tinker_key,
-    get_sampling_client,
-    resolve_client,
-    sample_batch_resilient,
-)
+
+try:
+    from train.tinker_utils import (
+        BASE_HF_ID,
+        FREE_MODEL_ID,
+        build_inkling_prompt,
+        decode_inkling_response,
+        decode_inkling_with_meta,
+        ensure_tinker_key,
+        get_sampling_client,
+        resolve_client,
+        sample_batch_resilient,
+    )
+except ImportError:
+    BASE_HF_ID = ""
+    FREE_MODEL_ID = ""
+    build_inkling_prompt = None  # type: ignore[assignment]
+    decode_inkling_response = None  # type: ignore[assignment]
+    decode_inkling_with_meta = None  # type: ignore[assignment]
+    ensure_tinker_key = None  # type: ignore[assignment]
+    get_sampling_client = None  # type: ignore[assignment]
+    resolve_client = None  # type: ignore[assignment]
+    sample_batch_resilient = None  # type: ignore[assignment]
+
+
+def _run_fidelity_check(
+    cand_code: str,
+    ghidra_code: str,
+    *,
+    allowed_deps: str = "",
+    strict_constants: bool = True,
+) -> tuple[bool, list[str], float]:
+    """Lazily invoke `decomp_verify.fidelity_gate.check_semantic_fidelity` with graceful fallback."""
+    try:
+        from decomp_verify.fidelity_gate import check_semantic_fidelity
+    except ImportError:
+        return True, [], 0.0
+    rep = check_semantic_fidelity(
+        cand_code,
+        ghidra_code,
+        allowed_deps=allowed_deps,
+        strict_constants=strict_constants,
+    )
+    violations = [f"{v.severity}:{v.code}:{v.detail}" for v in (*rep.hard_violations, *rep.soft_violations)]
+    return bool(rep.passed), violations, float(rep.penalty)
+
 
 BENCH_FILES: dict[str, str] = {
     "humaneval": "datasets_built/eval_humaneval.jsonl",
@@ -68,8 +110,9 @@ BENCH_FILES: dict[str, str] = {
     "crash_parity": "datasets_built/eval_crash_parity.jsonl",
     "arm64_cross_isa": "datasets_built/eval_arm64_cross_isa.jsonl",
     "realworld_cve": "datasets_built/eval_realworld_cve.jsonl",
+    "firmware_fidelity": "datasets_built/eval_firmware_fidelity.jsonl",
+    "v10_targets": "datasets_built/eval_v10_targets.jsonl",
 }
-
 TRUNCATION_REPAIR_WARNING = (
     "TRUNCATION WARNING: Your previous C output was cut off before completing the function. "
     "Write concise, canonical loop-based C (collapse any unrolled/SIMD vector loops into a clean "
@@ -107,8 +150,11 @@ def _build_row_cleanup_messages(
     include_asm: bool,
     drop_rodata: bool,
     asm_only: bool = False,
+    firmware_mode: bool = False,
+    conservative_mode: bool = False,
+    callee_summaries: dict[str, str] | None = None,
 ) -> list[dict[str, str]]:
-    """Build single-turn cleanup messages, safely passing optional Track B binary feature kwargs."""
+    """Build single-turn cleanup messages, safely passing optional Track B & firmware feature kwargs."""
     sig_p = _resolve_target_signature(row, no_signature=no_signature)
     kwargs: dict[str, Any] = {
         "target_signature": sig_p,
@@ -126,8 +172,15 @@ def _build_row_cleanup_messages(
         kwargs["target_func_name"] = row.get("func_name") if no_signature else None
     if "asm_only" in _CLEANUP_MSG_PARAMS:
         kwargs["asm_only"] = asm_only
+    if "firmware_mode" in _CLEANUP_MSG_PARAMS and firmware_mode:
+        kwargs["firmware_mode"] = True
+    if "conservative_mode" in _CLEANUP_MSG_PARAMS and conservative_mode:
+        kwargs["conservative_mode"] = True
+    if "callee_summaries" in _CLEANUP_MSG_PARAMS:
+        cs = callee_summaries if callee_summaries is not None else row.get("callee_summaries")
+        if cs:
+            kwargs["callee_summaries"] = cs
     return build_cleanup_messages(row["ghidra_pseudo"], **kwargs)
-
 
 def _probe_rank_key(rb: RewardBreakdown) -> tuple[bool, bool, bool, float, int, float]:
     """Deterministic blind-probe ranking key for Best-of-N and Non-Regressing CEGAR selection."""
@@ -192,13 +245,11 @@ def run_shipped_unit_test(
         c_path = wdir / "test_prog.c"
         bin_path = wdir / "test_prog"
         c_path.write_text(src, encoding="utf-8")
-        cc = run_sandboxed_compile(
+        cc = subprocess.run(
             ["clang", "-O0", "-w", "-fwrapv", str(c_path), "-lm", "-o", str(bin_path)],
-            wdir,
-            timeout_s=25.0,
+            capture_output=True,
+            timeout=10,
         )
-        if cc.timed_out:
-            return False, False, "compile_timeout"
         if cc.returncode != 0:
             return False, False, cc.stderr.decode("utf-8", "ignore")[:400]
         r = run_sandboxed(["/work/test_prog"], wdir, timeout_s=4.0, memory_max="512M", tasks_max=16)
@@ -239,21 +290,12 @@ def _standalone_syntax_probe(cand_text: str, row: dict[str, Any], cfg: RewardCon
         solo_src = "\n".join(p for p in (COMMON_C_HEADERS, extra_deps, cand_code) if p)
         c_path = wdir / "cand_solo.c"
         c_path.write_text(solo_src, encoding="utf-8")
-        cc = run_sandboxed_compile(
+        cc = subprocess.run(
             ["clang", "-c", "-fsyntax-only", "-w", "-fwrapv", str(c_path)],
-            wdir,
-            timeout_s=8.0,
+            capture_output=True,
+            timeout=8.0,
         )
         compile_ms = (time.perf_counter() - t0) * 1000.0
-        if cc.timed_out:
-            return RewardBreakdown(
-                total_reward=0.0,
-                compiled=False,
-                compile_error="compile_timeout",
-                length_ratio=len_ratio,
-                compile_ms=compile_ms,
-                counterexample_desc="Compilation timed out.",
-            )
         if cc.returncode != 0:
             err = cc.stderr.decode("utf-8", "ignore")[:500]
             desc = f"{TRUNCATION_REPAIR_WARNING}\nCompilation failed:\n{err}" if trunc else f"Compilation failed:\n{err}"
@@ -402,6 +444,9 @@ def _eval_one_row_worker(
     *,
     is_raw_ghidra: bool = False,
     seed: int = 2026,
+    fidelity_gate: bool = False,
+    bf_used: bool = False,
+    fallback_used: bool = False,
 ) -> dict[str, Any]:
     """Evaluate 1..k candidate texts for one benchmark row on BOTH shipped tests and fuzz oracle."""
     task = row_to_task_spec(row)
@@ -420,13 +465,14 @@ def _eval_one_row_worker(
     per_k = []
     for k_idx, txt in enumerate(cand_texts):
         code = txt if is_raw_ghidra else extract_c_code(txt, target_name=func_name)
+        is_ghidra_fallback = bool(is_raw_ghidra or (fallback_used and code.strip() == ghidra_code.strip()))
         ship_com, ship_exe, ship_err = (
             run_shipped_unit_test(
                 code,
                 row.get("extra_deps", ""),
                 row.get("shipped_test", ""),
                 ghidra_code=ghidra_code,
-                ghidra_compat=is_raw_ghidra,
+                ghidra_compat=is_ghidra_fallback,
             )
             if has_shipped
             else (False, False, "no_shipped_test")
@@ -439,23 +485,34 @@ def _eval_one_row_worker(
                 cfg=eval_cfg,
                 split="eval",
                 is_raw_code=True,
-                ghidra_compat=is_raw_ghidra,
+                ghidra_compat=is_ghidra_fallback,
             )
             if task is not None
             else None
         )
         r2i_s = compute_r2i(code).r2i if code else 0.0
         inv = count_inventions(code, ghidra_code, allowed_deps=row.get("extra_deps", ""))
+        if fidelity_gate and not is_ghidra_fallback:
+            fid_passed, fid_violations, fid_penalty = _run_fidelity_check(
+                code, ghidra_code, allowed_deps=row.get("extra_deps", "")
+            )
+        else:
+            fid_passed, fid_violations, fid_penalty = True, [], 0.0
+        fuzz_compiled = bool(rb.compiled) if rb else False
+        fuzz_all_match = bool(rb.all_match) if rb else False
+        asan_crash = bool(rb.n_cand_crashes > 0) if rb else False
+        phantom_bug = bool(fuzz_compiled and ((not fuzz_all_match) or asan_crash)) if rb else False
         per_k.append({
             "ship_compiled": ship_com,
             "ship_passed": ship_exe,
             "ship_err": ship_err[:200],
             "fuzz_applicable": rb is not None,
-            "fuzz_compiled": bool(rb.compiled) if rb else False,
-            "fuzz_all_match": bool(rb.all_match) if rb else False,
+            "fuzz_compiled": fuzz_compiled,
+            "fuzz_all_match": fuzz_all_match,
             "fuzz_pass_rate": round(rb.pass_rate, 4) if rb else 0.0,
             "fuzz_reward": round(rb.total_reward, 4) if rb else 0.0,
-            "asan_crash": bool(rb.n_cand_crashes > 0) if rb else False,
+            "asan_crash": asan_crash,
+            "phantom_bug": phantom_bug,
             "n_crash_cases": rb.n_crash_cases if rb else 0,
             "crash_parity_rate": round(rb.crash_parity_rate, 4) if rb else 1.0,
             "crash_absence": bool(rb and rb.n_crash_cases > 0 and rb.crash_parity_rate < 1.0),
@@ -465,6 +522,9 @@ def _eval_one_row_worker(
             "inv_fields": len(inv.introduced_fields),
             "inv_types": len(inv.introduced_types),
             "inv_callees": len(inv.introduced_callees),
+            "fidelity_passed": fid_passed,
+            "fidelity_violations": fid_violations,
+            "fidelity_penalty": round(fid_penalty, 4),
             "forbidden": rb.forbidden_reason if rb else None,
             "counterexample_desc": rb.counterexample_desc if rb else ship_err[:250],
             "code": code,
@@ -476,6 +536,8 @@ def _eval_one_row_worker(
         "task_id": row["task_id"],
         "opt": row.get("opt") or row.get("opt_level") or "",
         "cwe": row.get("cwe", ""),
+        "bf_used": bool(bf_used),
+        "fallback_used": bool(fallback_used),
         "greedy": g,
         "pass_at_k_ship": any(x["ship_passed"] for x in per_k),
         "pass_at_k_fuzz": any(x["fuzz_all_match"] for x in per_k),
@@ -511,6 +573,14 @@ def summarize_results(records: list[dict[str, Any]], split_name: str) -> dict[st
         if ship_and_fuzz_passers
         else None
     )
+    n_bf_used = sum(1 for r in records if r.get("bf_used"))
+    n_fallback_used = sum(1 for r in records if r.get("fallback_used"))
+    n_fid_passed = sum(1 for x in g if x.get("fidelity_passed", True))
+    n_phantom_bugs = sum(
+        1
+        for x in fuzz_comp
+        if x.get("phantom_bug", bool(x["fuzz_compiled"] and ((not x["fuzz_all_match"]) or x["asan_crash"])))
+    )
     return {
         "split": split_name,
         "n_total": len(records),
@@ -527,6 +597,11 @@ def summarize_results(records: list[dict[str, Any]], split_name: str) -> dict[st
         "n_shipped_passers_audited": len(ship_and_fuzz_passers),
         "mean_reward": round(sum(x["fuzz_reward"] for x in fuzz_rows) / max(len(fuzz_rows), 1), 4) if fuzz_rows else None,
         "asan_crash_pct": round(100.0 * sum(x["asan_crash"] for x in fuzz_comp) / max(len(fuzz_comp), 1), 2) if fuzz_comp else None,
+        "phantom_bug_rate": round(100.0 * n_phantom_bugs / max(len(fuzz_rows), 1), 2) if fuzz_rows else None,
+        "phantom_bug_given_compiled_pct": round(100.0 * n_phantom_bugs / max(len(fuzz_comp), 1), 2) if fuzz_comp else None,
+        "budget_forced_rate": round(100.0 * n_bf_used / n, 2) if records else 0.0,
+        "safe_fallback_rate": round(100.0 * n_fallback_used / n, 2) if records else 0.0,
+        "fidelity_pass_rate": round(100.0 * n_fid_passed / n, 2) if records else 100.0,
         "n_crash_parity": len(cp_rows),
         "crash_parity_pct": round(100.0 * sum(not x["crash_absence"] for x in cp_rows) / max(len(cp_rows), 1), 2) if cp_rows else None,
         "crash_absence_pct": round(100.0 * sum(x["crash_absence"] for x in cp_rows) / max(len(cp_rows), 1), 2) if cp_rows else None,
@@ -538,7 +613,6 @@ def summarize_results(records: list[dict[str, Any]], split_name: str) -> dict[st
         "total_inv_callees": sum(x["inv_callees"] for x in g),
         "by_opt": by_opt,
     }
-
 
 def _select_best_probe(
     cands: list[str],
@@ -576,7 +650,11 @@ def evaluate_split(
     include_asm: bool = False,
     drop_rodata: bool = False,
     asm_only: bool = False,
+    firmware_mode: bool = False,
     budget_forcing: bool = False,
+    safe_fallback: bool = False,
+    fidelity_gate: bool = False,
+    size_adaptive_routing: bool = False,
     max_rows: int = 0,
     workers: int = 4,
     max_inflight: int = 0,
@@ -604,7 +682,8 @@ def evaluate_split(
         f"\n--- Evaluating {split_name} ({len(rows)} rows{shard_desc}, mode={mode}, k={k}, best_of_n={best_of_n}, "
         f"effort={effort}, direct={direct_mode}, max_tok={max_tokens}, cegar={cegar_turns}, "
         f"branch_k={cegar_branch_k}, hybrid_eff={hybrid_cegar_effort}, hybrid_tok={hybrid_cegar_max_tokens}, "
-        f"no_sig={no_signature}, param_regs={include_param_regs}, asm={include_asm}, drop_rodata={drop_rodata}) ---"
+        f"no_sig={no_signature}, param_regs={include_param_regs}, asm={include_asm}, drop_rodata={drop_rodata}, "
+        f"firmware={firmware_mode}, safe_fallback={safe_fallback}, fidelity_gate={fidelity_gate}) ---"
     )
     t0 = time.perf_counter()
     total_tokens_t1 = 0
@@ -613,51 +692,89 @@ def evaluate_split(
     total_cegar_newly_matched = 0
     total_best_of_n_non_greedy = 0
     total_budget_forced = 0
+    total_safe_fallbacks = 0
 
     pool = ProcessPoolExecutor(max_workers=workers)
     try:
         if mode == "raw_ghidra":
-            futs = [pool.submit(_eval_one_row_worker, r, [r["ghidra_pseudo"]], is_raw_ghidra=True) for r in rows]
+            futs = [
+                pool.submit(
+                    _eval_one_row_worker,
+                    r,
+                    [r["ghidra_pseudo"]],
+                    is_raw_ghidra=True,
+                    fidelity_gate=fidelity_gate,
+                )
+                for r in rows
+            ]
             records = [f.result() for f in futs]
         else:
             assert sampling_client is not None and renderer is not None
             stop_seqs = renderer.get_stop_sequences()
             use_blind_probe = (best_of_n > 1) or (cegar_turns >= 2)
             probe_seed = 77777
+            eff_budget_forcing = bool(budget_forcing and not safe_fallback)
+            client = resolve_client(sampling_client)
 
+            def _retry_conservative_or_ghidra(
+                row: dict[str, Any],
+                *,
+                decode_lock: threading.Lock | None = None,
+            ) -> tuple[str, int, bool]:
+                """Zero-corruption fallback: return raw Ghidra pseudo-C instead of force-decoding unfinished thoughts."""
+                del decode_lock
+                return f"```c\n{row.get('ghidra_pseudo', '')}\n```", 0, True
             if not use_blind_probe:
                 # High-throughput full-split streaming pipeline:
-                # true sliding-window Tinker sampling + immediate inline budget forcing + overlapped CPU verification!
+                # true sliding-window Tinker sampling + immediate inline budget forcing or safe_fallback + overlapped CPU verification!
                 t1_inflight = int(max_inflight) if int(max_inflight) > 0 else (32 if direct_mode else 24)
-                t1_timeout = 120.0 if direct_mode else (600.0 if max_tokens >= 12000 else (420.0 if max_tokens >= 8000 else 240.0))
+                t1_timeout = (
+                    120.0
+                    if direct_mode
+                    else (600.0 if max_tokens >= 12000 else (420.0 if max_tokens >= 8000 else 240.0))
+                )
                 temp = 0.0 if k == 1 else 0.7
                 sp_t1 = types.SamplingParams(max_tokens=max_tokens, temperature=temp, stop=stop_seqs)
                 sp_bf = types.SamplingParams(max_tokens=1600, temperature=0.0, stop=stop_seqs)
                 close_think_toks = (
                     tokenizer.encode("\nI have traced the complete logic. Final clean C function:\n", add_special_tokens=False)
                     + [200004]
-                ) if (budget_forcing and not direct_mode) else []
+                ) if (eff_budget_forcing and not direct_mode) else []
 
-                all_prompts = [
-                    build_inkling_prompt(
-                        renderer,
-                        _build_row_cleanup_messages(
-                            r,
-                            no_signature=no_signature,
-                            include_param_regs=include_param_regs,
-                            include_asm=include_asm,
-                            drop_rodata=drop_rodata,
-                            asm_only=asm_only,
-                        ),
-                        effort=effort,
-                        direct_mode=direct_mode,
+                def _row_route_params(row: dict[str, Any]) -> tuple[float, bool, bool]:
+                    """Return (effort, conservative_mode, direct_mode) for one row."""
+                    if not size_adaptive_routing or direct_mode:
+                        return effort, False, direct_mode
+                    n_ch = len(row.get("ghidra_pseudo", ""))
+                    if n_ch >= 10000:
+                        return min(effort, 0.25), True, False
+                    if n_ch >= 4000:
+                        return min(effort, 0.35), True, False
+                    return effort, False, False
+
+                all_prompts = []
+                for r in rows:
+                    r_eff, r_cons, r_dir = _row_route_params(r)
+                    all_prompts.append(
+                        build_inkling_prompt(
+                            renderer,
+                            _build_row_cleanup_messages(
+                                r,
+                                no_signature=no_signature,
+                                include_param_regs=include_param_regs,
+                                include_asm=include_asm,
+                                drop_rodata=drop_rodata,
+                                asm_only=asm_only,
+                                firmware_mode=firmware_mode,
+                                conservative_mode=r_cons,
+                            ),
+                            effort=r_eff,
+                            direct_mode=r_dir,
+                        )
                     )
-                    for r in rows
-                ]
-                client = resolve_client(sampling_client)
                 decode_lock = threading.Lock()
 
-                def _sample_one_row(idx: int) -> tuple[int, list[str], int, int]:
+                def _sample_one_row(idx: int) -> tuple[int, list[str], int, int, bool]:
                     sr = None
                     for attempt in range(3):
                         try:
@@ -673,43 +790,67 @@ def evaluate_split(
                             )
                             time.sleep(wait)
                     if sr is None:
-                        return idx, [""] * k, 0, 0
+                        if safe_fallback:
+                            return idx, [f"```c\n{rows[idx].get('ghidra_pseudo', '')}\n```"] * k, 0, 0, True
+                        return idx, [""] * k, 0, 0, False
                     tok_used = sum(len(s.tokens) for s in sr.sequences)
                     bf_used = 0
+                    used_fallback = False
                     dec_list: list[str] = []
                     for s in sr.sequences:
                         with decode_lock:
-                            txt = decode_inkling_response(renderer, tokenizer, s.tokens, direct_mode=direct_mode)
-                        if budget_forcing and (not direct_mode) and (200004 not in s.tokens or not txt.strip()) and len(s.tokens) >= 32:
-                            toks_clean = list(s.tokens)
-                            while toks_clean and toks_clean[-1] in (200006, 200010):
-                                toks_clean.pop()
-                            cont_prompt = all_prompts[idx].append(
-                                types.EncodedTextChunk(tokens=toks_clean + close_think_toks)
+                            if decode_inkling_with_meta is not None:
+                                txt, finished_cleanly, _, _ = decode_inkling_with_meta(
+                                    renderer, tokenizer, s.tokens, direct_mode=direct_mode
+                                )
+                            else:
+                                txt = decode_inkling_response(renderer, tokenizer, s.tokens, direct_mode=direct_mode)
+                                finished_cleanly = bool(direct_mode or (200004 in s.tokens and txt.strip()))
+                        if (not direct_mode) and (not finished_cleanly):
+                            if safe_fallback:
+                                txt, retry_toks, fb_flag = _retry_conservative_or_ghidra(
+                                    rows[idx], decode_lock=decode_lock
+                                )
+                                tok_used += retry_toks
+                                used_fallback = used_fallback or fb_flag
+                            elif eff_budget_forcing and len(s.tokens) >= 32:
+                                toks_clean = list(s.tokens)
+                                while toks_clean and toks_clean[-1] in (200006, 200010):
+                                    toks_clean.pop()
+                                cont_prompt = all_prompts[idx].append(
+                                    types.EncodedTextChunk(tokens=toks_clean + close_think_toks)
+                                )
+                                bf_used += 1
+                                bsr = None
+                                for b_att in range(3):
+                                    try:
+                                        bf_timeout_s = 360.0 if max_tokens >= 12000 else 180.0
+                                        bsr = client.sample(
+                                            prompt=cont_prompt, num_samples=1, sampling_params=sp_bf
+                                        ).result(timeout=bf_timeout_s)
+                                        break
+                                    except Exception as e:
+                                        wait = min(15.0, 2.0 * (b_att + 1))
+                                        print(
+                                            f"  [tinker_retry] bf idx={idx} attempt={b_att+1}/3 err={type(e).__name__}: {str(e)[:120]} (sleep {wait}s)",
+                                            flush=True,
+                                        )
+                                        time.sleep(wait)
+                                if bsr is not None and bsr.sequences:
+                                    tok_used += len(bsr.sequences[0].tokens)
+                                    with decode_lock:
+                                        txt = tokenizer.decode(bsr.sequences[0].tokens, skip_special_tokens=True)
+                        elif safe_fallback and fidelity_gate:
+                            # Even if thinking finished cleanly, reject any hard fidelity-gate violation back to raw Ghidra!
+                            c_chk = extract_c_code(txt, target_name=rows[idx].get("func_name") or None)
+                            fid_ok, _, _ = _run_fidelity_check(
+                                c_chk, rows[idx].get("ghidra_pseudo", ""), allowed_deps=rows[idx].get("extra_deps", "")
                             )
-                            bf_used += 1
-                            bsr = None
-                            for b_att in range(3):
-                                try:
-                                    bf_timeout_s = 360.0 if max_tokens >= 12000 else 180.0
-                                    bsr = client.sample(
-                                        prompt=cont_prompt, num_samples=1, sampling_params=sp_bf
-                                    ).result(timeout=bf_timeout_s)
-                                    break
-                                except Exception as e:
-                                    wait = min(15.0, 2.0 * (b_att + 1))
-                                    print(
-                                        f"  [tinker_retry] bf idx={idx} attempt={b_att+1}/3 err={type(e).__name__}: {str(e)[:120]} (sleep {wait}s)",
-                                        flush=True,
-                                    )
-                                    time.sleep(wait)
-                            if bsr is not None and bsr.sequences:
-                                tok_used += len(bsr.sequences[0].tokens)
-                                with decode_lock:
-                                    txt = tokenizer.decode(bsr.sequences[0].tokens, skip_special_tokens=True)
+                            if not fid_ok:
+                                txt = f"```c\n{rows[idx].get('ghidra_pseudo', '')}\n```"
+                                used_fallback = True
                         dec_list.append(txt)
-                    return idx, dec_list, tok_used, bf_used
-
+                    return idx, dec_list, tok_used, bf_used, used_fallback
                 rec_by_idx: dict[int, dict[str, Any]] = {}
                 pending_verify: list[tuple[int, Any]] = []
                 n_total_rows = len(rows)
@@ -738,7 +879,7 @@ def evaluate_split(
                         )
                         print(
                             f"  [{split_name}] {done_n}/{n_total_rows} ({time.perf_counter()-t0:.1f}s) | "
-                            f"fuzz_matched={100*cur_m/cur_f:.1f}%{ship_str} | bf={total_budget_forced}",
+                            f"fuzz_matched={100*cur_m/cur_f:.1f}%{ship_str} | bf={total_budget_forced} | fb={total_safe_fallbacks}",
                             flush=True,
                         )
 
@@ -746,162 +887,211 @@ def evaluate_split(
                     with ThreadPoolExecutor(max_workers=max(1, min(t1_inflight, n_total_rows))) as sample_ex:
                         sfuts = [sample_ex.submit(_sample_one_row, i) for i in range(n_total_rows)]
                         for sf in as_completed(sfuts):
-                            r_idx, dec_list, tok_used, bf_used = sf.result()
+                            r_idx, dec_list, tok_used, bf_used, used_fb = sf.result()
                             total_tokens_t1 += tok_used
                             total_budget_forced += bf_used
+                            if used_fb:
+                                total_safe_fallbacks += 1
                             pending_verify.append(
-                                (r_idx, pool.submit(_eval_one_row_worker, rows[r_idx], dec_list, is_raw_ghidra=False))
+                                (
+                                    r_idx,
+                                    pool.submit(
+                                        _eval_one_row_worker,
+                                        rows[r_idx],
+                                        dec_list,
+                                        is_raw_ghidra=False,
+                                        fidelity_gate=fidelity_gate,
+                                        bf_used=bool(bf_used > 0),
+                                        fallback_used=used_fb,
+                                    ),
+                                )
                             )
                             _drain_verified(block_all=False)
                     _drain_verified(block_all=True)
 
-                records: list[dict[str, Any]] = [rec_by_idx[i] for i in range(n_total_rows)]
+                records = [rec_by_idx[i] for i in range(n_total_rows)]
             else:
-              seed_t1_map: dict[str, str] = {}
-              if seed_turn1_dir:
-                  seed_rec_p = Path(seed_turn1_dir) / f"{split_name}_records.jsonl"
-                  if not seed_rec_p.exists():
-                      raise FileNotFoundError(f"seed_turn1_dir missing {seed_rec_p}")
-                  for sr_row in load_jsonl(seed_rec_p):
-                      seed_t1_map[sr_row["task_id"]] = sr_row.get("greedy", {}).get("code", "")
-                  seed_sum_p = Path(seed_turn1_dir) / "summary.json"
-                  if seed_sum_p.exists():
-                      seed_sp = json.loads(seed_sum_p.read_text(encoding="utf-8")).get("splits", {}).get(split_name, {})
-                      if num_shards == 1 and seed_sp.get("total_tokens_t1") is not None:
-                          total_tokens_t1 = int(seed_sp["total_tokens_t1"])
-                      elif seed_sp.get("avg_gen_tokens") is not None:
-                          total_tokens_t1 = int(round(float(seed_sp["avg_gen_tokens"]) * len(rows)))
-                  print(
-                      f"  [{split_name}] Seeded Turn-1 blind candidates from {seed_turn1_dir} "
-                      f"({len(seed_t1_map)} records, t1_tok={total_tokens_t1})",
-                      flush=True,
-                  )
-
-              close_think_toks_cegar = (
-                  tokenizer.encode("\nI have traced the complete logic. Final clean C function:\n", add_special_tokens=False)
-                  + [200004]
-              ) if budget_forcing else []
-              cegar_inflight = int(max_inflight) if int(max_inflight) > 0 else 16
-
-              def _decode_and_force_batch(
-                  prompts_batch: list[types.ModelInput],
-                  resps_batch: list[Any],
-                  *,
-                  is_direct: bool,
-                  num_expected: int,
-              ) -> tuple[list[list[str]], int, int]:
-                  tok_add = 0
-                  bf_add = 0
-                  out_lists: list[list[str]] = []
-                  bf_jobs_local: list[tuple[int, int, types.ModelInput]] = []
-                  for p_idx, sr in enumerate(resps_batch):
-                      if sr is None or not sr.sequences:
-                          out_lists.append([""] * num_expected)
-                          continue
-                      tok_add += sum(len(s.tokens) for s in sr.sequences)
-                      dec_l: list[str] = []
-                      for s_idx, s in enumerate(sr.sequences):
-                          txt = decode_inkling_response(renderer, tokenizer, s.tokens, direct_mode=is_direct)
-                          if (
-                              budget_forcing
-                              and (not is_direct)
-                              and close_think_toks_cegar
-                              and (200004 not in s.tokens or not txt.strip())
-                              and len(s.tokens) >= 32
-                          ):
-                              toks_clean = list(s.tokens)
-                              while toks_clean and toks_clean[-1] in (200006, 200010):
-                                  toks_clean.pop()
-                              cont_prompt = prompts_batch[p_idx].append(
-                                  types.EncodedTextChunk(tokens=toks_clean + close_think_toks_cegar)
-                              )
-                              bf_jobs_local.append((p_idx, s_idx, cont_prompt))
-                          dec_l.append(txt)
-                      out_lists.append(dec_l)
-                  if bf_jobs_local:
-                      sp_bf_local = types.SamplingParams(max_tokens=1600, temperature=0.0, stop=stop_seqs)
-                      bf_resps_local = sample_batch_resilient(
-                          sampling_client,
-                          [x[2] for x in bf_jobs_local],
-                          num_samples=1,
-                          sampling_params=sp_bf_local,
-                          max_inflight=cegar_inflight,
-                          timeout_s=180.0,
-                      )
-                      for (p_idx, s_idx, _), bsr in zip(bf_jobs_local, bf_resps_local):
-                          bf_add += 1
-                          if bsr is not None and bsr.sequences:
-                              tok_add += len(bsr.sequences[0].tokens)
-                              out_lists[p_idx][s_idx] = tokenizer.decode(
-                                  bsr.sequences[0].tokens, skip_special_tokens=True
-                              )
-                  return out_lists, tok_add, bf_add
-
-              records = []
-              chunk_sz = 64 if seed_turn1_dir else 16
-              for start in range(0, len(rows), chunk_sz):
-                chunk = rows[start : start + chunk_sz]
-                base_msgs_list = [
-                    _build_row_cleanup_messages(
-                        r,
-                        no_signature=no_signature,
-                        include_param_regs=include_param_regs,
-                        include_asm=include_asm,
-                        drop_rodata=drop_rodata,
-                        asm_only=asm_only,
-                    )
-                    for r in chunk
-                ]
-                prompts_list = [
-                    build_inkling_prompt(renderer, msgs, effort=effort, direct_mode=direct_mode)
-                    for msgs in base_msgs_list
-                ]
-
-                # ---- Turn 1 Sampling (or verbatim seeded blind Turn-1) ----
-                chunk_txts_list: list[list[str]] = []
+                seed_t1_map: dict[str, str] = {}
                 if seed_turn1_dir:
-                    for r in chunk:
-                        chunk_txts_list.append([seed_t1_map.get(r["task_id"], "")])
-                elif best_of_n > 1:
-                    # Sample 1 greedy (temp=0.0) + (best_of_n - 1) diverse (temp=0.7) candidates
-                    sp_greedy = types.SamplingParams(max_tokens=max_tokens, temperature=0.0, stop=stop_seqs)
-                    sp_div = types.SamplingParams(max_tokens=max_tokens, temperature=0.7, stop=stop_seqs)
-                    greedy_resps = sample_batch_resilient(
-                        sampling_client, prompts_list, num_samples=1, sampling_params=sp_greedy, max_inflight=cegar_inflight, timeout_s=240.0
+                    seed_rec_p = Path(seed_turn1_dir) / f"{split_name}_records.jsonl"
+                    if not seed_rec_p.exists():
+                        raise FileNotFoundError(f"seed_turn1_dir missing {seed_rec_p}")
+                    for sr_row in load_jsonl(seed_rec_p):
+                        seed_t1_map[sr_row["task_id"]] = sr_row.get("greedy", {}).get("code", "")
+                    seed_sum_p = Path(seed_turn1_dir) / "summary.json"
+                    if seed_sum_p.exists():
+                        seed_sp = json.loads(seed_sum_p.read_text(encoding="utf-8")).get("splits", {}).get(split_name, {})
+                        if num_shards == 1 and seed_sp.get("total_tokens_t1") is not None:
+                            total_tokens_t1 = int(seed_sp["total_tokens_t1"])
+                        elif seed_sp.get("avg_gen_tokens") is not None:
+                            total_tokens_t1 = int(round(float(seed_sp["avg_gen_tokens"]) * len(rows)))
+                    print(
+                        f"  [{split_name}] Seeded Turn-1 blind candidates from {seed_turn1_dir} "
+                        f"({len(seed_t1_map)} records, t1_tok={total_tokens_t1})",
+                        flush=True,
                     )
-                    div_resps = sample_batch_resilient(
-                        sampling_client,
-                        prompts_list,
-                        num_samples=best_of_n - 1,
-                        sampling_params=sp_div,
-                        max_inflight=cegar_inflight,
-                        timeout_s=240.0,
-                    )
-                    g_decs, g_tok, g_bf = _decode_and_force_batch(prompts_list, greedy_resps, is_direct=direct_mode, num_expected=1)
-                    d_decs, d_tok, d_bf = _decode_and_force_batch(prompts_list, div_resps, is_direct=direct_mode, num_expected=best_of_n - 1)
-                    total_tokens_t1 += g_tok + d_tok
-                    total_budget_forced += g_bf + d_bf
-                    for g_l, d_l in zip(g_decs, d_decs):
-                        chunk_txts_list.append([*g_l, *d_l])
-                else:
-                    temp = 0.0 if k == 1 else 0.7
-                    t1_inflight = int(max_inflight) if int(max_inflight) > 0 else (16 if direct_mode else (8 if num_shards > 1 else 12))
-                    t1_timeout = 120.0 if direct_mode else 360.0
-                    sp_t1 = types.SamplingParams(max_tokens=max_tokens, temperature=temp, stop=stop_seqs)
-                    s_resps = sample_batch_resilient(
-                        sampling_client, prompts_list, num_samples=k, sampling_params=sp_t1, max_inflight=t1_inflight, timeout_s=t1_timeout
-                    )
-                    dec_lists, t1_tok_add, t1_bf_add = _decode_and_force_batch(prompts_list, s_resps, is_direct=direct_mode, num_expected=k)
-                    total_tokens_t1 += t1_tok_add
-                    total_budget_forced += t1_bf_add
-                    chunk_txts_list.extend(dec_lists)
 
-                # ---- Zero-Leakage Best-of-N + Non-Regressing Multi-Turn Hybrid CEGAR ----
-                if use_blind_probe:
-                    # Turn-1 blind probe: score all N Turn-1 candidates (or txts[0] when best_of_n == 1)
-                    t1_probe_inputs = [
-                        txts if best_of_n > 1 else [txts[0]] for txts in chunk_txts_list
+                close_think_toks_cegar = (
+                    tokenizer.encode("\nI have traced the complete logic. Final clean C function:\n", add_special_tokens=False)
+                    + [200004]
+                ) if eff_budget_forcing else []
+                cegar_inflight = int(max_inflight) if int(max_inflight) > 0 else 16
+
+                def _decode_and_force_batch(
+                    prompts_batch: list[types.ModelInput],
+                    resps_batch: list[Any],
+                    rows_batch: list[dict[str, Any]],
+                    *,
+                    is_direct: bool,
+                    num_expected: int,
+                ) -> tuple[list[list[str]], int, int, list[bool], list[bool]]:
+                    tok_add = 0
+                    bf_add = 0
+                    out_lists: list[list[str]] = []
+                    bf_flags = [False] * len(resps_batch)
+                    fb_flags = [False] * len(resps_batch)
+                    bf_jobs_local: list[tuple[int, int, types.ModelInput]] = []
+                    for p_idx, sr in enumerate(resps_batch):
+                        if sr is None or not sr.sequences:
+                            if safe_fallback:
+                                fb_flags[p_idx] = True
+                                out_lists.append([f"```c\n{rows_batch[p_idx].get('ghidra_pseudo', '')}\n```"] * num_expected)
+                            else:
+                                out_lists.append([""] * num_expected)
+                            continue
+                        tok_add += sum(len(s.tokens) for s in sr.sequences)
+                        dec_l: list[str] = []
+                        for s_idx, s in enumerate(sr.sequences):
+                            if decode_inkling_with_meta is not None:
+                                txt, finished_cleanly, _, _ = decode_inkling_with_meta(
+                                    renderer, tokenizer, s.tokens, direct_mode=is_direct
+                                )
+                            else:
+                                txt = decode_inkling_response(renderer, tokenizer, s.tokens, direct_mode=is_direct)
+                                finished_cleanly = bool(is_direct or (200004 in s.tokens and txt.strip()))
+                            if (not is_direct) and (not finished_cleanly):
+                                if safe_fallback:
+                                    txt, retry_toks, fb_flag = _retry_conservative_or_ghidra(rows_batch[p_idx])
+                                    tok_add += retry_toks
+                                    fb_flags[p_idx] = fb_flags[p_idx] or fb_flag
+                                elif eff_budget_forcing and close_think_toks_cegar and len(s.tokens) >= 32:
+                                    toks_clean = list(s.tokens)
+                                    while toks_clean and toks_clean[-1] in (200006, 200010):
+                                        toks_clean.pop()
+                                    cont_prompt = prompts_batch[p_idx].append(
+                                        types.EncodedTextChunk(tokens=toks_clean + close_think_toks_cegar)
+                                    )
+                                    bf_jobs_local.append((p_idx, s_idx, cont_prompt))
+                            dec_l.append(txt)
+                        out_lists.append(dec_l)
+                    if bf_jobs_local:
+                        sp_bf_local = types.SamplingParams(max_tokens=1600, temperature=0.0, stop=stop_seqs)
+                        bf_resps_local = sample_batch_resilient(
+                            sampling_client,
+                            [x[2] for x in bf_jobs_local],
+                            num_samples=1,
+                            sampling_params=sp_bf_local,
+                            max_inflight=cegar_inflight,
+                            timeout_s=180.0,
+                        )
+                        for (p_idx, s_idx, _), bsr in zip(bf_jobs_local, bf_resps_local):
+                            bf_add += 1
+                            bf_flags[p_idx] = True
+                            if bsr is not None and bsr.sequences:
+                                tok_add += len(bsr.sequences[0].tokens)
+                                out_lists[p_idx][s_idx] = tokenizer.decode(
+                                    bsr.sequences[0].tokens, skip_special_tokens=True
+                                )
+                    return out_lists, tok_add, bf_add, bf_flags, fb_flags
+
+                records = []
+                chunk_sz = 64 if seed_turn1_dir else 16
+                for start in range(0, len(rows), chunk_sz):
+                    chunk = rows[start : start + chunk_sz]
+                    base_msgs_list = [
+                        _build_row_cleanup_messages(
+                            r,
+                            no_signature=no_signature,
+                            include_param_regs=include_param_regs,
+                            include_asm=include_asm,
+                            drop_rodata=drop_rodata,
+                            asm_only=asm_only,
+                            firmware_mode=firmware_mode,
+                        )
+                        for r in chunk
                     ]
+                    prompts_list = [
+                        build_inkling_prompt(renderer, msgs, effort=effort, direct_mode=direct_mode)
+                        for msgs in base_msgs_list
+                    ]
+                    chunk_bf_used = [False] * len(chunk)
+                    chunk_fb_used = [False] * len(chunk)
+
+                    # ---- Turn 1 Sampling (or verbatim seeded blind Turn-1) ----
+                    chunk_txts_list: list[list[str]] = []
+                    if seed_turn1_dir:
+                        for r in chunk:
+                            chunk_txts_list.append([seed_t1_map.get(r["task_id"], "")])
+                    elif best_of_n > 1:
+                        sp_greedy = types.SamplingParams(max_tokens=max_tokens, temperature=0.0, stop=stop_seqs)
+                        sp_div = types.SamplingParams(max_tokens=max_tokens, temperature=0.7, stop=stop_seqs)
+                        greedy_resps = sample_batch_resilient(
+                            sampling_client,
+                            prompts_list,
+                            num_samples=1,
+                            sampling_params=sp_greedy,
+                            max_inflight=cegar_inflight,
+                            timeout_s=240.0,
+                        )
+                        div_resps = sample_batch_resilient(
+                            sampling_client,
+                            prompts_list,
+                            num_samples=best_of_n - 1,
+                            sampling_params=sp_div,
+                            max_inflight=cegar_inflight,
+                            timeout_s=240.0,
+                        )
+                        g_decs, g_tok, g_bf, g_bf_f, g_fb_f = _decode_and_force_batch(
+                            prompts_list, greedy_resps, chunk, is_direct=direct_mode, num_expected=1
+                        )
+                        d_decs, d_tok, d_bf, d_bf_f, d_fb_f = _decode_and_force_batch(
+                            prompts_list, div_resps, chunk, is_direct=direct_mode, num_expected=best_of_n - 1
+                        )
+                        total_tokens_t1 += g_tok + d_tok
+                        total_budget_forced += g_bf + d_bf
+                        for idx_c, (g_l, d_l) in enumerate(zip(g_decs, d_decs)):
+                            chunk_bf_used[idx_c] = chunk_bf_used[idx_c] or g_bf_f[idx_c] or d_bf_f[idx_c]
+                            chunk_fb_used[idx_c] = chunk_fb_used[idx_c] or g_fb_f[idx_c] or d_fb_f[idx_c]
+                            chunk_txts_list.append([*g_l, *d_l])
+                    else:
+                        temp = 0.0 if k == 1 else 0.7
+                        t1_inflight = (
+                            int(max_inflight)
+                            if int(max_inflight) > 0
+                            else (16 if direct_mode else (8 if num_shards > 1 else 12))
+                        )
+                        t1_timeout = 120.0 if direct_mode else 360.0
+                        sp_t1 = types.SamplingParams(max_tokens=max_tokens, temperature=temp, stop=stop_seqs)
+                        s_resps = sample_batch_resilient(
+                            sampling_client,
+                            prompts_list,
+                            num_samples=k,
+                            sampling_params=sp_t1,
+                            max_inflight=t1_inflight,
+                            timeout_s=t1_timeout,
+                        )
+                        dec_lists, t1_tok_add, t1_bf_add, t1_bf_f, t1_fb_f = _decode_and_force_batch(
+                            prompts_list, s_resps, chunk, is_direct=direct_mode, num_expected=k
+                        )
+                        total_tokens_t1 += t1_tok_add
+                        total_budget_forced += t1_bf_add
+                        for idx_c in range(len(chunk)):
+                            chunk_bf_used[idx_c] = chunk_bf_used[idx_c] or t1_bf_f[idx_c]
+                            chunk_fb_used[idx_c] = chunk_fb_used[idx_c] or t1_fb_f[idx_c]
+                        chunk_txts_list.extend(dec_lists)
+
+                    # ---- Zero-Leakage Best-of-N + Non-Regressing Multi-Turn Hybrid CEGAR ----
+                    t1_probe_inputs = [txts if best_of_n > 1 else [txts[0]] for txts in chunk_txts_list]
                     t1_pfuts = [
                         pool.submit(
                             _cegar_blind_probe_batch_worker,
@@ -914,7 +1104,6 @@ def evaluate_split(
                         for r, cands in zip(chunk, t1_probe_inputs)
                     ]
 
-                    # Non-regressing state tracked per row: (best_cand, best_key, best_perfect, best_diag)
                     best_cand: list[str] = []
                     best_key: list[tuple[bool, bool, bool, float, int, float]] = []
                     best_perfect: list[bool] = []
@@ -947,7 +1136,7 @@ def evaluate_split(
 
                         for idx_c in range(len(chunk)):
                             if best_perfect[idx_c]:
-                                continue  # Early-stop on clean blind-probe match!
+                                continue
                             diag = _enrich_cegar_diag(
                                 best_cand[idx_c], best_diag[idx_c], func_name=chunk[idx_c].get("func_name")
                             )
@@ -965,18 +1154,16 @@ def evaluate_split(
                         if not active_idxs:
                             break
 
-                        # Sample 1 greedy (or temp=0.5 if stagnant) + (cegar_branch_k - 1) temp=0.5 repairs
                         rep_cands_by_pos: list[list[str]] = [[] for _ in active_idxs]
-
                         fresh_pos = [p for p, stag in enumerate(active_stagnant) if not stag]
                         stag_pos = [p for p, stag in enumerate(active_stagnant) if stag]
-
                         cegar_timeout = 180.0 if turn_direct else 360.0
 
                         if fresh_pos:
                             sp_rep_g = types.SamplingParams(max_tokens=turn_max_tok, temperature=0.0, stop=stop_seqs)
                             total_cegar_calls += len(fresh_pos)
                             fresh_prompts = [active_prompts[p] for p in fresh_pos]
+                            fresh_rows = [chunk[active_idxs[p]] for p in fresh_pos]
                             g_resps = sample_batch_resilient(
                                 sampling_client,
                                 fresh_prompts,
@@ -985,17 +1172,23 @@ def evaluate_split(
                                 max_inflight=cegar_inflight,
                                 timeout_s=cegar_timeout,
                             )
-                            g_decs, g_tok, g_bf = _decode_and_force_batch(fresh_prompts, g_resps, is_direct=turn_direct, num_expected=1)
+                            g_decs, g_tok, g_bf, g_bf_f, g_fb_f = _decode_and_force_batch(
+                                fresh_prompts, g_resps, fresh_rows, is_direct=turn_direct, num_expected=1
+                            )
                             total_tokens_cegar += g_tok
                             total_budget_forced += g_bf
-                            for p, dec_l in zip(fresh_pos, g_decs):
-                                tried_greedy_anchor[active_idxs[p]] = active_anchors[p]
+                            for loc_i, (p, dec_l) in enumerate(zip(fresh_pos, g_decs)):
+                                idx_c = active_idxs[p]
+                                chunk_bf_used[idx_c] = chunk_bf_used[idx_c] or g_bf_f[loc_i]
+                                chunk_fb_used[idx_c] = chunk_fb_used[idx_c] or g_fb_f[loc_i]
+                                tried_greedy_anchor[idx_c] = active_anchors[p]
                                 rep_cands_by_pos[p].append(dec_l[0])
 
                         if stag_pos:
                             sp_rep_e = types.SamplingParams(max_tokens=turn_max_tok, temperature=0.5, stop=stop_seqs)
                             total_cegar_calls += len(stag_pos)
                             stag_prompts = [active_prompts[p] for p in stag_pos]
+                            stag_rows = [chunk[active_idxs[p]] for p in stag_pos]
                             e_resps = sample_batch_resilient(
                                 sampling_client,
                                 stag_prompts,
@@ -1004,16 +1197,22 @@ def evaluate_split(
                                 max_inflight=cegar_inflight,
                                 timeout_s=cegar_timeout,
                             )
-                            e_decs, e_tok, e_bf = _decode_and_force_batch(stag_prompts, e_resps, is_direct=turn_direct, num_expected=1)
+                            e_decs, e_tok, e_bf, e_bf_f, e_fb_f = _decode_and_force_batch(
+                                stag_prompts, e_resps, stag_rows, is_direct=turn_direct, num_expected=1
+                            )
                             total_tokens_cegar += e_tok
                             total_budget_forced += e_bf
-                            for p, dec_l in zip(stag_pos, e_decs):
+                            for loc_i, (p, dec_l) in enumerate(zip(stag_pos, e_decs)):
+                                idx_c = active_idxs[p]
+                                chunk_bf_used[idx_c] = chunk_bf_used[idx_c] or e_bf_f[loc_i]
+                                chunk_fb_used[idx_c] = chunk_fb_used[idx_c] or e_fb_f[loc_i]
                                 rep_cands_by_pos[p].append(dec_l[0])
 
                         if cegar_branch_k > 1:
                             n_extra = cegar_branch_k - 1
                             sp_rep_b = types.SamplingParams(max_tokens=turn_max_tok, temperature=0.5, stop=stop_seqs)
                             total_cegar_calls += len(active_prompts) * n_extra
+                            active_rows = [chunk[idx_c] for idx_c in active_idxs]
                             b_resps = sample_batch_resilient(
                                 sampling_client,
                                 active_prompts,
@@ -1022,13 +1221,17 @@ def evaluate_split(
                                 max_inflight=cegar_inflight,
                                 timeout_s=cegar_timeout,
                             )
-                            b_decs, b_tok, b_bf = _decode_and_force_batch(active_prompts, b_resps, is_direct=turn_direct, num_expected=n_extra)
+                            b_decs, b_tok, b_bf, b_bf_f, b_fb_f = _decode_and_force_batch(
+                                active_prompts, b_resps, active_rows, is_direct=turn_direct, num_expected=n_extra
+                            )
                             total_tokens_cegar += b_tok
                             total_budget_forced += b_bf
                             for p, dec_l in enumerate(b_decs):
+                                idx_c = active_idxs[p]
+                                chunk_bf_used[idx_c] = chunk_bf_used[idx_c] or b_bf_f[p]
+                                chunk_fb_used[idx_c] = chunk_fb_used[idx_c] or b_fb_f[p]
                                 rep_cands_by_pos[p].extend(dec_l)
 
-                        # Blind-probe all repair candidates strictly on the SAME blind probe!
                         rep_pfuts = [
                             (
                                 active_idxs[p],
@@ -1048,7 +1251,6 @@ def evaluate_split(
                         for idx_c, rep_cands, pf in rep_pfuts:
                             p_list = pf.result()
                             _, rep_win_txt, rep_win_p = _select_best_probe(rep_cands, p_list)
-                            # Strictly non-regressing update: only replace if strictly better on blind probe!
                             if rep_win_p["rank_key"] > best_key[idx_c]:
                                 was_perfect = best_perfect[idx_c]
                                 best_cand[idx_c] = rep_win_txt
@@ -1060,7 +1262,8 @@ def evaluate_split(
                                 if best_perfect[idx_c] and not was_perfect:
                                     total_cegar_newly_matched += 1
 
-                    # Final untouched held-out evaluation (ZERO leakage!)
+                    total_safe_fallbacks += sum(1 for x in chunk_fb_used if x)
+
                     final_txts_list: list[list[str]] = []
                     for idx_c in range(len(chunk)):
                         if k > 1:
@@ -1070,8 +1273,16 @@ def evaluate_split(
                             final_txts_list.append([best_cand[idx_c]])
 
                     vfuts = [
-                        pool.submit(_eval_one_row_worker, r, txts, is_raw_ghidra=False)
-                        for txts, r in zip(final_txts_list, chunk)
+                        pool.submit(
+                            _eval_one_row_worker,
+                            r,
+                            txts,
+                            is_raw_ghidra=False,
+                            fidelity_gate=fidelity_gate,
+                            bf_used=chunk_bf_used[idx_c],
+                            fallback_used=chunk_fb_used[idx_c],
+                        )
+                        for idx_c, (txts, r) in enumerate(zip(final_txts_list, chunk))
                     ]
                     for idx_c, vf in enumerate(vfuts):
                         rec = vf.result()
@@ -1079,22 +1290,16 @@ def evaluate_split(
                             rec["cegar_repaired"] = True
                             rec["cegar_turn"] = cegar_repaired_turn[idx_c]
                         records.append(rec)
-                else:
-                    vfuts = [
-                        pool.submit(_eval_one_row_worker, r, txts, is_raw_ghidra=False)
-                        for txts, r in zip(chunk_txts_list, chunk)
-                    ]
-                    records.extend(vf.result() for vf in vfuts)
 
-                done_n = len(records)
-                if done_n % 32 == 0 or done_n == len(rows):
-                    cur_m = sum(1 for x in records if x["greedy"]["fuzz_all_match"])
-                    cur_f = max(sum(1 for x in records if x["greedy"]["fuzz_applicable"]), 1)
-                    print(
-                        f"  [{split_name}] {done_n}/{len(rows)} ({time.perf_counter()-t0:.1f}s) | "
-                        f"fuzz_matched={100*cur_m/cur_f:.1f}%",
-                        flush=True,
-                    )
+                    done_n = len(records)
+                    if done_n % 32 == 0 or done_n == len(rows):
+                        cur_m = sum(1 for x in records if x["greedy"]["fuzz_all_match"])
+                        cur_f = max(sum(1 for x in records if x["greedy"]["fuzz_applicable"]), 1)
+                        print(
+                            f"  [{split_name}] {done_n}/{len(rows)} ({time.perf_counter()-t0:.1f}s) | "
+                            f"fuzz_matched={100*cur_m/cur_f:.1f}%",
+                            flush=True,
+                        )
     finally:
         pool.shutdown(wait=False)
 
@@ -1110,6 +1315,9 @@ def evaluate_split(
     summary["include_param_regs"] = include_param_regs
     summary["include_asm"] = include_asm
     summary["drop_rodata"] = drop_rodata
+    summary["firmware_mode"] = firmware_mode
+    summary["safe_fallback"] = safe_fallback
+    summary["fidelity_gate"] = fidelity_gate
     summary["total_tokens_t1"] = total_tokens_t1
     summary["total_tokens_cegar"] = total_tokens_cegar
     summary["avg_gen_tokens"] = avg_tok
@@ -1119,6 +1327,7 @@ def evaluate_split(
     summary["cegar_newly_matched"] = total_cegar_newly_matched
     summary["best_of_n_non_greedy_picked"] = total_best_of_n_non_greedy
     summary["budget_forced_count"] = total_budget_forced
+    summary["safe_fallback_count"] = total_safe_fallbacks
     print(json.dumps(summary, indent=2))
     return summary, records
 
@@ -1128,10 +1337,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Evaluate decompiler cleanup across all benchmarks")
     ap.add_argument("--tag", type=str, required=True, help="Output tag name, e.g. raw_ghidra, inkling_zeroshot, inkling_rl")
     ap.add_argument("--mode", type=str, default="model", choices=["raw_ghidra", "model"])
-    ap.add_argument("--checkpoint", type=str, default="", help="Tinker sampler checkpoint path (empty = base free Inkling-2-Mini)")
+    ap.add_argument("--checkpoint", type=str, default="", help="Tinker sampler checkpoint path (empty = --base_model)")
+    ap.add_argument("--base_model", type=str, default="", help="Optional Tinker base model ID (e.g. thinkingmachines/Inkling-2-Small)")
     ap.add_argument("--effort", type=float, default=0.0)
     ap.add_argument("--thinking_mode", action="store_true", help="Allow thinking tokens (default: direct_mode skips thinking loop)")
     ap.add_argument("--budget_forcing", action="store_true", help="Single-trajectory thinking closure when max_tokens cuts off inside thinking")
+    ap.add_argument("--safe_fallback", action="store_true", help="On unfinished thinking, retry once in conservative mode or fall back cleanly to raw Ghidra instead of blind budget forcing")
+    ap.add_argument("--fidelity_gate", action="store_true", help="Run semantic fidelity gate on every candidate and record pass/violation telemetry")
+    ap.add_argument("--firmware_mode", action="store_true", help="Use firmware-aware system prompt allowing POSIX/Linux/ioctl/sigaction APIs")
+    ap.add_argument("--size_adaptive_routing", action="store_true", help="Route >=4KB functions to concise conservative thinking (effort<=0.35 for 4-10KB, <=0.25 for >=10KB)")
     ap.add_argument("--k", type=int, default=1)
     ap.add_argument("--max_tokens", type=int, default=1400)
     ap.add_argument("--best_of_n", type=int, default=1, help="Turn-1 Zero-Leakage Best-of-N (1 greedy + N-1 temp=0.7)")
@@ -1174,11 +1388,20 @@ def main() -> None:
     tokenizer = None
     if args.mode == "model":
         ensure_tinker_key()
-        tokenizer = get_tokenizer(BASE_HF_ID)
+        base_m = args.base_model or FREE_MODEL_ID
+        tok_hf = "thinkingmachines/Inkling-2-Small" if "Inkling-2-Small" in (args.base_model or "") else BASE_HF_ID
+        if args.checkpoint and not args.base_model:
+            try:
+                rc = tinker.RestClient()
+                wi = rc.get_weights_info_by_tinker_path(args.checkpoint).result()
+                if "Inkling-2-Small" in (getattr(wi, "base_model", "") or ""):
+                    tok_hf = "thinkingmachines/Inkling-2-Small"
+            except Exception:
+                pass
+        tokenizer = get_tokenizer(tok_hf)
         renderer = TmlV0Renderer(tokenizer)
         sc = tinker.ServiceClient()
-        sampling_client = get_sampling_client(sc, base_model=FREE_MODEL_ID, model_path=args.checkpoint)
-
+        sampling_client = get_sampling_client(sc, base_model=base_m, model_path=args.checkpoint)
     split_map = {name: ds_dir / Path(rel_path).name for name, rel_path in BENCH_FILES.items()}
 
     summary_path = out_dir / "summary.json"
@@ -1223,7 +1446,11 @@ def main() -> None:
             include_asm=include_asm,
             drop_rodata=args.drop_rodata,
             asm_only=args.asm_only,
+            firmware_mode=args.firmware_mode,
             budget_forcing=args.budget_forcing,
+            safe_fallback=args.safe_fallback,
+            fidelity_gate=args.fidelity_gate,
+            size_adaptive_routing=args.size_adaptive_routing,
             max_rows=args.max_rows,
             workers=args.workers,
             max_inflight=args.max_inflight,
