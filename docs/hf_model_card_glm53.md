@@ -19,7 +19,7 @@ pipeline_tag: text-generation
 
 Rosetta-GLM-5.3-Flash is a rank-32 LoRA adapter on `zai-org/GLM-5.3-Flash` (320B total, 18B active MoE) for blind binary decompilation. Given stripped x86-64 or ARM64 output from free Ghidra 12.2 (plus optional disassembly), it rewrites the function into clean C that matches the original binary under ASan/UBSan differential fuzzing, including on crashing inputs.
 
-It was trained purely on the 5,908-task leak-audited Rosetta decompilation corpus (no firmware data) for 90 cumulative GSPO + R3 RLVR steps (60 Stage-1 steps + 30 Stage-2 polish steps) on Fireworks Free Serverless Training (`$0.00` compute).
+It was trained purely on the 5,908-task leak-audited Rosetta decompilation corpus (no firmware data) for 90 cumulative GSPO + R3 RLVR steps (60 Stage-1 steps + 30 Stage-2 polish steps) on Fireworks Serverless Training.
 
 - **Code, verifier, and training scripts:** `https://github.com/HACKE-RC/rosetta/tree/glm-5.3-flash`
 - **Public Fireworks model:** `accounts/rcx86/models/rosetta-glm53-s2-s90-best-s0030`

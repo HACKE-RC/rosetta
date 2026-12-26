@@ -14,7 +14,7 @@ This branch adds **Rosetta-GLM-5.3-Flash**, a rank-32 LoRA adapter for `zai-org/
 | 454 unseen function builds (OOD-454):<br>same measure | **92.51%** | 88.33% base GLM-5.3-Flash (high)<br>91.41% Rosetta Inkling-2-Mini (high) · 91.41% GLM-5.4 (~750B) · 91.41% GPT-6 Astra<br>93.17% DeepSeek-V4-Pro (1.6T) · 93.39% DeepSeek-V4.1-Flash (552B)<br>94.93% Claude Opus 5.5 (typedefs deduped) |
 | 136 unseen crashing builds:<br>the rewritten C still crashes under ASan | **127 / 136** | 118 base GLM-5.3-Flash (high)<br>127 Rosetta Inkling-2-Mini (high) · 127 DeepSeek-V4.1-Flash<br>126 GPT-6 Astra · 125 Claude Opus 5.5 (typedefs deduped) |
 
-All Rosetta-GLM-5.3-Flash numbers come from one blind greedy attempt per function (`temperature=0.0`, `k=1`, high reasoning effort): no ground-truth signature, no retries, and free Ghidra 12.2 as the only decompiler. The full training run (60 Stage-1 steps plus 40 Stage-2 steps, checkpoint selected at cumulative step 90) ran on Fireworks Free Serverless Training for `$0.00` in GPU compute.
+All Rosetta-GLM-5.3-Flash numbers come from one blind greedy attempt per function (`temperature=0.0`, `k=1`, high reasoning effort): no ground-truth signature, no retries, and free Ghidra 12.2 as the only decompiler. The full training run (60 Stage-1 steps plus 40 Stage-2 steps, checkpoint selected at cumulative step 90) ran on Fireworks Serverless Training.
 
 ## Why a larger backbone
 
@@ -32,7 +32,7 @@ The adapter is a rank-32 LoRA (`lora_alpha=32`, 1,244 bfloat16 tensors across 8 
 | --- | --- | --- |
 | **Fireworks public model** | `accounts/rcx86/models/rosetta-glm53-s2-s90-best-s0030` | Public serverless LoRA on Fireworks AI, ready to call directly |
 | **Raw SafeTensors tarball** | [rosetta-glm53-s2-s90-best-s0030.tar.zst](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) | 3.65 GiB, SHA-256 `c0bb8d4da0354fb99458901a2f388c6edb203ee749973b6dd1e821316dc25b5f` |
-| **Resumable DCP state (Stage-2 s90)** | `rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030` | Fireworks `--init_state` path for `$0` eval or downstream RLVR |
+| **Resumable DCP state (Stage-2 s90)** | `rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030` | Fireworks `--init_state` path for evaluation or downstream RLVR |
 | **Resumable DCP state (Stage-1 s60)** | `rcx86/run-2fbb2f419260496b9f4faf27945ef5fc/st-best-s0060` | Shorter-thinking companion (2,797 tok/fn on Track B, 91.77% Re-exe) |
 | **Datasets** | [rexion-ai/rosetta-datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets) | Same 5,908-task leak-audited training corpus and 10 frozen eval splits |
 
@@ -95,7 +95,7 @@ We kept the reward, verifier, and 5,908-task leak-audited corpus (`train_rl_v8.j
 1. **Stage 1 (steps 0 to 60, best at step 60):** GSPO (`clip=[0.9997, 1.0004]`) with MoE Router Replay (R3) aligned on every single step (`r3_aligned_frac = 1.00` across all 100 cumulative steps), DAPO dynamic resampling, 2-pass budget forcing, `lora_rank=32`, `lora_alpha=32`, `kl_coef=0.0`, `lr=1.5e-5` cosine, `B=12 x G=8`, `v5_reward + v5_hard_oracle`.
 2. **Stage 2 polish (steps 60 to 100, best at step 30 / cumulative step 90):** Warm-started from Stage-1 `st-best-s0060` with a fresh optimizer, lower learning rate (`5e-6` cosine), harder blind prompt mixing (`nosig_prob=0.85`, `param_regs_prob=0.90`, `asm_prob=0.45`), adversarial diff-fuzz mining every 5 steps, and a soft length threshold above 3,000 thinking tokens.
 
-The training stack and the Fireworks free-tier invariants we had to learn the hard way (the `lora_alpha=32` reload rule, the free checkpoint-sampling path guard, single persistent `asyncio` loop for `FixedConcurrencyController`, and `<=17`-char checkpoint naming) are all documented in [docs/glm53_flash.md](docs/glm53_flash.md).
+The training stack and the Fireworks Serverless RLVR invariants we had to learn the hard way (the `lora_alpha=32` reload rule, in-session checkpoint sampling, single persistent `asyncio` loop for `FixedConcurrencyController`, and `<=17`-char checkpoint naming) are all documented in [docs/glm53_flash.md](docs/glm53_flash.md).
 
 ## Quick start
 
@@ -113,7 +113,7 @@ curl -fL https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-
 PYTHONPATH=. pytest -q tests/test_fireworks_rl.py tests/test_verifier.py tests/test_wave1_upgrades.py
 ```
 
-### 2. Evaluate on Fireworks (`$0` free training tier)
+### 2. Evaluate on Fireworks Serverless
 
 ```bash
 export FIREWORKS_API_KEY="<YOUR_FIREWORKS_API_KEY>"
@@ -148,10 +148,10 @@ Full Stage-1 and Stage-2 commands (using the auto-resuming supervisor `scripts/r
 ```text
 rosetta/ (branch: glm-5.3-flash)
 ├── train/
-│   ├── fireworks_utils.py       Fireworks Serverless SDK wrapper, GLM-5.3 chat template, R3 alignment, GSPO datums, free-tier guards
+│   ├── fireworks_utils.py       Fireworks Serverless SDK wrapper, GLM-5.3 chat template, R3 alignment, GSPO datums, session guards
 │   └── train_rl_fireworks.py    GSPO + R3 + 2-pass budget-forcing RLVR trainer (zero Tinker dependency)
 ├── eval/
-│   ├── eval_fireworks.py        $0 free-tier benchmark evaluator with incremental JSONL caching & blind CEGAR
+│   ├── eval_fireworks.py        Fireworks Serverless benchmark evaluator with incremental JSONL caching & blind CEGAR
 │   ├── eval_suite.py            optional Tinker import so Fireworks-only installs work cleanly
 │   └── security_audit_study.py  optional Tinker import so verifier tests pass without Tinker
 ├── scripts/

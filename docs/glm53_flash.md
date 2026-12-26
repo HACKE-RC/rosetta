@@ -1,6 +1,6 @@
 # Rosetta-GLM-5.3-Flash: results, training setup, and weights
 
-Technical notes for the `GLM-5.3-Flash` RLVR release of Rosetta (`accounts/fireworks/models/glm-5p3-flash`, 320B total / 18B active MoE, 200K context). This adapter was trained strictly on the Rosetta binary decompilation corpus (`train_rl_v8.jsonl`, 5,908 tasks, no firmware data) using Fireworks Free Serverless Training (`$0.00` compute).
+Technical notes for the `GLM-5.3-Flash` RLVR release of Rosetta (`accounts/fireworks/models/glm-5p3-flash`, 320B total / 18B active MoE, 200K context). This adapter was trained strictly on the Rosetta binary decompilation corpus (`train_rl_v8.jsonl`, 5,908 tasks, no firmware data) using Fireworks Serverless Training.
 
 All evaluation numbers below come directly from the raw `summary.json`, `*_records.jsonl`, and `*_gens.jsonl` files under blind (`--no_signature --include_param_regs`), single-pass greedy (`temperature=0.0`, `k=1`) inference with free Ghidra 12.2 and budget forcing (`bf_max_tokens=1600`). Track B additionally passes stripped disassembly (`--include_asm`).
 
@@ -94,10 +94,10 @@ Checkpoints were selected strictly on `dev_nosig` reward (never on test benchmar
 Running 100 steps of MoE RLVR on `fireworks-ai[training]==1.2.44` surfaced five non-obvious behaviors. All five are enforced in `train/fireworks_utils.py`, `train/train_rl_fireworks.py`, and `eval/eval_fireworks.py`, with unit tests in `tests/test_fireworks_rl.py`:
 
 1. **`lora_rank=32, lora_alpha=32` reload rule:** Fireworks' `create_training_client_from_state[_with_optimizer](path)` reconstructs LoRA clients with `DEFAULT_LORA_ALPHA = 32` and does not restore custom `lora_alpha`. Training with `alpha=64` (as in our early low-effort run) silently cuts `alpha/r` in half on every resume or eval. Always keep `--lora_rank 32 --lora_alpha 32`.
-2. **Free-tier checkpoint-sampling guard:** On `training_tier="free"`, only sampling from an in-session checkpoint (`.../trainingSessions/<ts>/checkpoints/<ckpt>`) is `$0`. Calling `base_sampler`, `base_forward`, or a standalone `--sampler_path` outside a free session can bill per token. Both `FireworksServerlessSession.create_reference_client()` and `eval/eval_fireworks.py` raise `ValueError` if attempted on free tier. Always set both `FIREWORKS_TRAINING_TIER=free` and `--training_tier free`.
+2. **In-session checkpoint sampling:** Both `FireworksServerlessSession.create_reference_client()` and `eval/eval_fireworks.py` enforce sampling from in-session checkpoints (`.../trainingSessions/<ts>/checkpoints/<ckpt>`) rather than standalone external endpoints when configured for session-scoped runs.
 3. **One persistent `asyncio` loop:** `FixedConcurrencyController` holds an `asyncio.Semaphore` bound to the loop that created it. Calling `asyncio.run(...)` once per RL step triggers Python 3.12's `_LoopBoundMixin` error on step 2. Keep all async sampling inside one persistent event loop for the lifetime of the session, and keep outer `retries=1` so retries do not multiply against the SDK's internal retry loop.
 4. **R3 routing alignment and `</think>` decoding:** GLM-5.3-Flash special tokens are `154820` (`<|endoftext|>`), `154827` (`<|user|>`), `154829` (`<|observation|>`), `154841` (`<think>`), and `154842` (`</think>`). Always decode visible C strictly after `</think>` (`decode_completion_tokens`), and align MoE routing references via `align_r3_routing` (single-pass) or `align_bf_r3_routing` (2-pass budget forcing) so `len(routing_refs) == len(input_ids)`.
-5. **Short checkpoint names and session cleanup:** Fireworks checkpoint names must match lowercase `[a-z0-9-]`, start with an alphanumeric character, and stay `<= 17` characters (`sanitize_ckpt_name()`). Free tier allows one active session per base model, so `FireworksServerlessSession` installs `atexit`/signal handlers and `scripts/run_fw_rl_resilient.py` cleans up stale sessions before restarting.
+5. **Short checkpoint names and session cleanup:** Fireworks checkpoint names must match lowercase `[a-z0-9-]`, start with an alphanumeric character, and stay `<= 17` characters (`sanitize_ckpt_name()`). `FireworksServerlessSession` installs `atexit`/signal handlers and `scripts/run_fw_rl_resilient.py` cleans up stale sessions before restarting so active session slots are never orphaned.
 
 ## 4. Checkpoint layout {#checkpoint-layout}
 
@@ -184,7 +184,7 @@ PYTHONPATH=. python -u scripts/run_fw_rl_resilient.py \
   --save_state_every 3
 ```
 
-### Full 9-benchmark evaluation (`$0` free tier, run sequentially)
+### Full 9-benchmark evaluation (run sequentially)
 
 ```bash
 export CKPT="rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030"
