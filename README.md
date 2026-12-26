@@ -2,7 +2,7 @@
 
 **Reinforcement Learning for Binary Decompilation on GLM-5.3-Flash**
 
-[Base Rosetta Paper](PAPER.pdf) · [Project page](https://rosetta.rcx86.me/) · [Fireworks Model](https://app.fireworks.ai/models/rcx86/rosetta-glm53-s2-s90-best-s0030) · [Weights (tar.zst, 3.65 GiB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) · [Datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets)
+[arXiv](https://arxiv.org/abs/2612.12500) · [Paper PDF](PAPER.pdf) · [Project page](https://rosetta.rcx86.me/) · [Fireworks Model](https://app.fireworks.ai/models/rcx86/rosetta-glm53-s2-s90-best-s0030) · [Weights (tar.zst, 3.65 GiB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) · [Datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets)
 
 This branch adds **Rosetta-GLM-5.3-Flash**, a rank-32 LoRA adapter for `zai-org/GLM-5.3-Flash` (320B total parameters, 18B active MoE) trained on the Rosetta binary decompilation corpus with no firmware data. It uses the same sandboxed differential-execution verifier as the `Inkling-2-Mini` release on `main`: every candidate C function is compiled with ASan and UBSan and fuzzed next to the original binary, including on inputs that crash.
 
@@ -11,8 +11,8 @@ This branch adds **Rosetta-GLM-5.3-Flash**, a rank-32 LoRA adapter for `zai-org/
 | HumanEval-Decompile from stripped binaries:<br>passes the unit tests (Track B Re-exe) | **94.21%** | 90.40% base GLM-5.3-Flash (high)<br>86.59% Rosetta Inkling-2-Mini (high) |
 | HumanEval-Decompile Track B:<br>matches the binary on every fuzz input | **92.68%** | 88.11% base GLM-5.3-Flash (high)<br>83.54% Rosetta Inkling-2-Mini (high) |
 | 8 benchmarks, 1,481 functions:<br>matches the binary under fuzzing | **86.43%** | 77.65% base GLM-5.3-Flash (low)<br>81.09% Rosetta Inkling-2-Mini (high)<br>57.60% SK2Decompile-6.7B |
-| 454 unseen function builds (OOD-454):<br>same measure | **92.51%** | 88.33% base GLM-5.3-Flash (high)<br>91.41% Rosetta Inkling-2-Mini (high)<br>91.41% GPT-6 Astra (typedefs deduped)<br>94.93% Claude Opus 5.5 (typedefs deduped) |
-| 136 unseen crashing builds:<br>the rewritten C still crashes under ASan | **127 / 136** | 118 base GLM-5.3-Flash (high)<br>127 Rosetta Inkling-2-Mini (high)<br>117 GPT-6 Astra (raw)<br>125 Claude Opus 5.5 (typedefs deduped) |
+| 454 unseen function builds (OOD-454):<br>same measure | **92.51%** | 88.33% base GLM-5.3-Flash (high)<br>91.41% Rosetta Inkling-2-Mini (high) · 91.41% GLM-5.4 (~750B) · 91.41% GPT-6 Astra<br>93.17% DeepSeek-V4-Pro (1.6T) · 93.39% DeepSeek-V4.1-Flash (552B)<br>94.93% Claude Opus 5.5 (typedefs deduped) |
+| 136 unseen crashing builds:<br>the rewritten C still crashes under ASan | **127 / 136** | 118 base GLM-5.3-Flash (high)<br>127 Rosetta Inkling-2-Mini (high) · 127 DeepSeek-V4.1-Flash<br>126 GPT-6 Astra · 125 Claude Opus 5.5 (typedefs deduped) |
 
 All Rosetta-GLM-5.3-Flash numbers come from one blind greedy attempt per function (`temperature=0.0`, `k=1`, high reasoning effort): no ground-truth signature, no retries, and free Ghidra 12.2 as the only decompiler. The full training run (60 Stage-1 steps plus 40 Stage-2 steps, checkpoint selected at cumulative step 90) ran on Fireworks Free Serverless Training for `$0.00` in GPU compute.
 
@@ -106,7 +106,7 @@ No API key needed for the verifier and Fireworks unit tests.
 ```bash
 pip install -e ".[dev,fireworks]"
 
-# Download the 5,908 training tasks and 10 frozen eval splits (20.7 MB)
+# Training data and the 10 evaluation splits (20.7 MB compressed / 59.1 MB uncompressed)
 mkdir -p datasets_built
 curl -fL https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-v8-datasets.tar.gz | tar -xz -C datasets_built
 
@@ -173,13 +173,15 @@ For the original `Inkling-2-Mini` release (`Rosetta`, `Rosetta-Fast`, `Rosetta-R
 ## Citation and license
 
 ```bibtex
-@misc{chandelkar2026rosetta,
-  title  = {Rosetta: Reinforcement Learning for Binary Decompilation via Differential Execution},
-  author = {Chandelkar, Rahul},
-  year   = {2026},
-  month  = dec,
-  note   = {Rosetta technical report and open-weight LoRA adapters (Inkling-2-Mini and GLM-5.3-Flash)},
-  url    = {https://rosetta.rcx86.me/}
+@article{chandelkar2026rosetta,
+  title         = {Rosetta: Reinforcement Learning for Binary Decompilation via Differential Execution},
+  author        = {Chandelkar, Rahul},
+  year          = {2026},
+  month         = dec,
+  eprint        = {2612.12500},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2612.12500}
 }
 ```
 
