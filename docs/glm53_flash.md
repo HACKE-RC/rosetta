@@ -8,7 +8,7 @@ All evaluation numbers below come directly from the raw `summary.json`, `*_recor
 
 | Role | Run | LoRA (`r`/`alpha`) | Resumable Fireworks state (`--init_state`) | Public / downloadable artifact | Blind `pass@1` summary |
 | --- | --- | :---: | --- | --- | --- |
-| **Flagship (Stage-2 polish, cum. s90)** | `glm53_rosetta_high_s2_p40_a1` (40 steps, best @ s30) | `32/32` | `rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030` | Public Fireworks model `accounts/rcx86/models/rosetta-glm53-s2-s90-best-s0030` · [tar.zst (3.65 GiB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) | Track B **94.97% / 91.92%** (`max`, 16,026 tok) · **94.21% / 92.68%** (`high`, 4,983 tok) · 8-Bench **86.43%** (`high`, 1,280/1,481) · OOD-454 **93.61%** (`max`, 425/454) / **92.51%** (`high`, 420/454) |
+| **Flagship (Stage-2 polish, cum. s90)** | `glm53_rosetta_high_s2_p40_a1` (40 steps, best @ s30) | `32/32` | `rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030` | [Hugging Face `rexion-ai/rosetta-glm53-flash`](https://huggingface.co/rexion-ai/rosetta-glm53-flash) · Public Fireworks model `accounts/rcx86/models/rosetta-glm53-s2-s90-best-s0030` · [tar.zst mirror (3.65 GiB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) | Track B **94.97% / 91.92%** (`max`, 16,026 tok) · **94.21% / 92.68%** (`high`, 4,983 tok) · 8-Bench **86.43%** (`high`, 1,280/1,481) · OOD-454 **93.61%** (`max`, 425/454) / **92.51%** (`high`, 420/454) |
 | **Stage-1 RLVR (s60)** | `glm53_rosetta_high_free_s60_a2` (60 steps, best @ s60) | `32/32` | `rcx86/run-2fbb2f419260496b9f4faf27945ef5fc/st-best-s0060` | Sampler snapshot `rcx86/run-2fbb2f419260496b9f4faf27945ef5fc/best-s0060-f3b052eb` | Track B 91.77% / 90.09% (2,797 tok) · 8-Bench 85.08% (1,260/1,481) · OOD-454 90.75% (412/454) |
 | **Early low-effort run (s30)** | `glm53_rosetta_s60_srv_a1` (low effort, best @ s30) | `32/64` *(legacy)* | `rcx86/run-3f21a1e46f8e46bd99fcd9b9f82cb5d0/st-best-s0030` | Sampler snapshot `rcx86/run-3f21a1e46f8e46bd99fcd9b9f82cb5d0/best-s0030-d1ecf20d` | Track B 82.32% / 79.88% (155 tok, 0 BF) · 8-Bench 73.33% · OOD-454 75.33% |
 
@@ -120,7 +120,7 @@ Running 100 steps of MoE RLVR on `fireworks-ai[training]==1.2.44` surfaced five 
 
 ## 4. Checkpoint layout {#checkpoint-layout}
 
-The exported adapter (`rosetta-glm53-s2-s90-best-s0030.tar.zst`) contains 8 SafeTensors shards (`1,244` bfloat16 tensors, ~4.8 GB unpacked) plus `adapter_config.json`, `adapter_model.safetensors.index.json`, `config.json`, `chat_template.jinja`, and tokenizer files.
+The exported adapter ([`rexion-ai/rosetta-glm53-flash`](https://huggingface.co/rexion-ai/rosetta-glm53-flash), mirrored at `rosetta-glm53-s2-s90-best-s0030.tar.zst`) contains 8 SafeTensors shards (`1,244` bfloat16 tensors, ~4.8 GB unpacked) plus `adapter_config.json`, `adapter_model.safetensors.index.json`, `config.json`, `chat_template.jinja`, and tokenizer files.
 
 Two details matter if you load or merge these weights outside Fireworks:
 

@@ -2,7 +2,7 @@
 
 **Reinforcement Learning for Binary Decompilation via Differential Execution**
 
-[arXiv](https://arxiv.org/abs/2612.12500) · [Paper PDF](PAPER.pdf) · [Project page](https://rosetta.rcx86.me/) · [Inkling Weights](https://huggingface.co/rexion-ai/rosetta) · [GLM-5.3 Model](https://app.fireworks.ai/models/rcx86/rosetta-glm53-s2-s90-best-s0030) · [GLM-5.3 Weights (3.65 GiB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) · [Datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets)
+[arXiv](https://arxiv.org/abs/2612.12500) · [Paper PDF](PAPER.pdf) · [Project page](https://rosetta.rcx86.me/) · [GLM-5.3 Weights](https://huggingface.co/rexion-ai/rosetta-glm53-flash) · [GLM-5.3 Model](https://app.fireworks.ai/models/rcx86/rosetta-glm53-s2-s90-best-s0030) · [Inkling Weights](https://huggingface.co/rexion-ai/rosetta) · [Datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets)
 
 Rosetta rewrites Ghidra's decompiler output into readable C that behaves like the original binary. We release open-weight rank-32 LoRA adapters on two Mixture-of-Experts backbones: **Rosetta** (`Inkling-2-Mini`, 26.4B parameters, 3.4B active) and **Rosetta-GLM-5.3-Flash** (`zai-org/GLM-5.3-Flash`, 320B parameters, 18B active).
 
@@ -101,7 +101,7 @@ More detail: [verifier spec](docs/grading.md), [Inkling training](docs/training.
 
 | | What it is | Where to get it |
 | --- | --- | --- |
-| **Rosetta-GLM-5.3-Flash** | Rank-32 LoRA (`lora_alpha=32`, 288-expert `shared_outer_v1` layout) on `zai-org/GLM-5.3-Flash` (320B total, 18B active). Supports `low`, `high`, and `max` reasoning effort. | [Fireworks public model](https://app.fireworks.ai/models/rcx86/rosetta-glm53-s2-s90-best-s0030) (`accounts/rcx86/models/rosetta-glm53-s2-s90-best-s0030`) · [SafeTensors tar.zst](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) (3.65 GiB, Apache-2.0) |
+| **Rosetta-GLM-5.3-Flash** | Rank-32 LoRA (`lora_alpha=32`, 288-expert `shared_outer_v1` layout) on `zai-org/GLM-5.3-Flash` (320B total, 18B active). Supports `low`, `high`, and `max` reasoning effort. | [Hugging Face](https://huggingface.co/rexion-ai/rosetta-glm53-flash) (SafeTensors, 4.8 GB, Apache-2.0) · [mirror](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) (3.65 GiB tar.zst) · [Fireworks model](https://app.fireworks.ai/models/rcx86/rosetta-glm53-s2-s90-best-s0030) |
 | **Rosetta** | Rank-32 LoRA on `Inkling-2-Mini` (26.4B total, 3.4B active). Reasons before answering, with an effort dial (`--effort 0.35`, `0.55`, `0.95`). | [Hugging Face](https://huggingface.co/rexion-ai/rosetta) (SafeTensors, 1.48 GB, Apache-2.0) · [mirror](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-v8/rosetta-adapter/adapter_model.safetensors) |
 | **Rosetta-Fast** | A separate `Inkling-2-Mini` adapter that answers directly, in about 250 to 315 tokens per function. | Tinker checkpoint, see [Quick start](#quick-start) |
 | **Rosetta-Repair** | Not a separate model. An optional counterexample-guided repair loop (CEGAR) that gives Rosetta up to two more turns, with feedback from running its output against the stripped binary. It never sees the true signature. | `--cegar_turns 3`, see [Quick start](#quick-start) |

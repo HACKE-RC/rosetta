@@ -13,7 +13,7 @@ All models are LoRA-rank-32 adapters evaluated with **free Ghidra 12.2** decompi
 | **`Rosetta-Fast`** | `Inkling-2-Mini` (`rl_v4_direct_s140_best_s0040`, `e=0.00`, direct mode) | Fast zero-thinking companion | `252-315` | Track B: **73.63%** Re-exe (beats single-pass DeepSeek-V4 on IDA Pro); 8-Bench: **69.95%** fuzz; OOD-454: **83.48%** |
 | *`Rosetta-Repair`* | *Strictly blind `--no_signature` 3-turn CEGAR loop on the **same `Rosetta` (3.4B) weights*** | *Optional symmetric-ASan binary-probe repair loop* | *`2,228` (CVE)<br>`3,555` (8-Bench)* | *8-Bench (`1,481`): **90.48%** fuzz (`1,340/1,481`); OOD-454: **95.59%** (`434/454`, `48/48` CVE crashes kept); **76/108** verified PoCs* |
 
-Standalone SafeTensors weights are published on Hugging Face ([`rexion-ai/rosetta`](https://huggingface.co/rexion-ai/rosetta) for `Inkling-2-Mini`, `1.48 GB`) and R2/Fireworks ([`rosetta-glm53-s2-s90-best-s0030.tar.zst`](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) / `accounts/rcx86/models/rosetta-glm53-s2-s90-best-s0030` for `GLM-5.3-Flash`, `3.65 GiB`).
+Standalone SafeTensors weights are published on Hugging Face ([`rexion-ai/rosetta-glm53-flash`](https://huggingface.co/rexion-ai/rosetta-glm53-flash) for `GLM-5.3-Flash`, `4.8 GB`, mirrored at [`rosetta-glm53-s2-s90-best-s0030.tar.zst`](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) / `accounts/rcx86/models/rosetta-glm53-s2-s90-best-s0030`; and [`rexion-ai/rosetta`](https://huggingface.co/rexion-ai/rosetta) for `Inkling-2-Mini`, `1.48 GB`).
 
 ## Document Index
 
