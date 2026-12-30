@@ -21,7 +21,7 @@ Rosetta-GLM-5.3-Flash is a rank-32 LoRA adapter on `zai-org/GLM-5.3-Flash` (320B
 
 It was trained purely on the 5,908-task leak-audited Rosetta decompilation corpus (no firmware data) for 90 cumulative GSPO + R3 RLVR steps (60 Stage-1 steps + 30 Stage-2 polish steps) on Fireworks Serverless Training.
 
-- **Code, verifier, and training scripts:** `https://github.com/HACKE-RC/rosetta/tree/glm-5.3-flash`
+- **Code, verifier, and training scripts:** `https://github.com/HACKE-RC/rosetta`
 - **Public Fireworks model:** `accounts/rcx86/models/rosetta-glm53-s2-s90-best-s0030`
 - **Datasets:** [rexion-ai/rosetta-datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets)
 - **Project page:** [rosetta.rcx86.me](https://rosetta.rcx86.me/)
