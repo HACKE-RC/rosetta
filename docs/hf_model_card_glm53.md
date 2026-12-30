@@ -26,7 +26,7 @@ It was trained purely on the 5,908-task leak-audited Rosetta decompilation corpu
 - **Datasets:** [rexion-ai/rosetta-datasets](https://huggingface.co/datasets/rexion-ai/rosetta-datasets)
 - **Project page:** [rosetta.rcx86.me](https://rosetta.rcx86.me/)
 
-## Benchmark results (blind single-pass `pass@1`, high effort)
+## Benchmark results (blind single-pass `pass@1`)
 
 Every score below is one greedy attempt (`temperature=0.0`, `k=1`) with ground-truth signatures withheld (`--no_signature --include_param_regs`), budget forcing (`bf_max_tokens=1600`), and free Ghidra 12.2. Track B adds stripped disassembly (`--include_asm`).
 
@@ -35,22 +35,31 @@ Every score below is one greedy attempt (`temperature=0.0`, `k=1`) with ground-t
 | Base GLM-5.3-Flash (`low`, 0 RL) | 80.64 / 77.29 | 73.63 / 70.43 | 77.65 (`1,150/1,481`) | 87.89 (`399/454`) | 96.92 |
 | Base GLM-5.3-Flash (`high`, 0 RL) | 90.40 / 88.11 | | | 88.33 (`401/454`) | 95.81 |
 | Stage-1 RLVR (`s60`, `high`) | 91.77 / 90.09 | 85.52 / 82.62 | 85.08 (`1,260/1,481`) | 90.75 (`412/454`) | 97.36 |
-| **Rosetta-GLM-5.3-Flash Stage-2 (`s90`, `high`)** | **94.21 / 92.68** | **87.20 / 84.30** | **86.43 (`1,280/1,481`)** | **92.51 (`420/454`)** | **97.36** |
+| **Rosetta-GLM-5.3-Flash Stage-2 (`s90`, `high`)** | **94.21 / 92.68** | **87.20 / 84.30** | **86.43 (`1,280/1,481`)** | 92.51 (`420/454`) | 97.36 |
+| **Rosetta-GLM-5.3-Flash Stage-2 (`s90`, `max`)**\* | | | | **93.61 (`425/454`)** | **97.80** |
 | Rosetta `Inkling-2-Mini` (`high`) | 86.59 / 83.54 | 78.20 / 74.09 | 81.09 (`1,201/1,481`) | 91.41 (`415/454`) | 97.60 |
-| GPT-6 Astra (`medium`, raw / struct-dedup) | 96.65 / — | | | 88.55 / 91.41 | 95.4 / 98.2 |
-| Claude Opus 5.5 (`medium`, raw / struct-dedup) | 99.85 / — | | | 82.82 / **94.93** | 87.4 / 100.0 |
+| DeepSeek-V4.1-Flash (`552B`, `high`) | | | | 93.39 (`424/454`) | |
+| DeepSeek-V4-Pro (`1.6T`, `high`) | | | | 93.17 (`423/454`) | |
+| GLM-5.4 (`~750B`, `high`) | | | | 91.41 (`415/454`) | |
+| GPT-6 Astra (`medium`, raw / struct-dedup) | 96.65 / n/a | | | 88.55 / 91.41 | 95.4 / 98.2 |
+| Claude Opus 5.5 (`medium`, raw / struct-dedup) | 99.85 / n/a | | | 82.82 / **94.93** | 87.4 / 100.0 |
+
+*\*`max` (`xhigh`, `max_tokens=24576`, `14,722.7` avg tok) was evaluated on the 454-function OOD-454 suite (`0` API errors).*
 
 ### OOD-454 breakdown (`N = 454`)
 
-| Split | `N` | Base GLM-5.3 (`high`) | Stage-1 (`s60`) | **Stage-2 (`s90`)** |
-| --- | ---: | ---: | ---: | ---: |
-| RealWorld-CVE | 96 | 78.12% (`75/96`) | 87.50% (`84/96`) | **89.58% (`86/96`)** |
-| Zero-Contam | 118 | 93.22% (`110/118`) | **95.76% (`113/118`)** | 93.22% (`110/118`) |
-| Crash-Parity | 60 | 91.67% (`55/60`) | 91.67% (`55/60`) | **96.67% (`58/60`)** (`54/54` crashes kept) |
-| ARM64 | 180 | 89.44% (`161/180`) | 88.89% (`160/180`) | **92.22% (`166/180`)** |
-| **Pooled OOD-454** | **454** | **88.33% (`401/454`)** | **90.75% (`412/454`)** | **92.51% (`420/454`)** |
+| Split | `N` | Base GLM-5.3 (`high`) | Stage-1 (`s60`, `high`) | Stage-2 (`s90`, `high`) | **Stage-2 (`s90`, `max`)** |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RealWorld-CVE | 96 | 78.12% (`75/96`) | 87.50% (`84/96`) | 89.58% (`86/96`) | **94.79% (`91/96`)** |
+| Zero-Contam | 118 | 93.22% (`110/118`) | **95.76% (`113/118`)** | 93.22% (`110/118`) | 93.22% (`110/118`) |
+| Crash-Parity | 60 | 91.67% (`55/60`) | 91.67% (`55/60`) | 96.67% (`58/60`) | **98.33% (`59/60`)** |
+| ARM64 | 180 | 89.44% (`161/180`) | 88.89% (`160/180`) | **92.22% (`166/180`)** | 91.67% (`165/180`) |
+| **Pooled OOD-454** | **454** | **88.33% (`401/454`)** | **90.75% (`412/454`)** | **92.51% (`420/454`)** | **93.61% (`425/454`)** |
+| **Crashes kept** | **136** | 118 / 136 | 124 / 136 | 127 / 136 | **129 / 136** (`0` uncompiled) |
 
-Over Base GLM-5.3-Flash (`high`), Stage-2 adds +3.81 points on Track B Re-exe (164-problem clustered 95% CI `[+1.37, +6.40]`, `p_cluster = 0.005`), +4.57 points on Track B Fuzz (`[+1.98, +7.16]`, `p_cluster = 0.0013`), and +4.19 points on OOD-454 (`[+1.77, +6.79]`, `p_cluster = 0.0019`). Across all 136 OOD builds whose binary crashes under ASan, Stage-2 preserves `127/136` crashes (`127/135` built, `54/54` on Crash-Parity). An automated audit of all 2,137 outputs found `0` passing forbidden constructs, `0` `#define` aliases, and `0` unmatched `exit()` calls.
+Over Base GLM-5.3-Flash (`high`), Stage-2 adds +3.81 points on Track B Re-exe (164-problem clustered 95% CI `[+1.37, +6.40]`, `p_cluster = 0.005`), +4.57 points on Track B Fuzz (`[+1.98, +7.16]`, `p_cluster = 0.0013`), +4.19 points on OOD-454 at `high` effort (`[+1.77, +6.79]`, `p_cluster = 0.0019`), and **+5.29 points on OOD-454 at `max` effort** (`[+2.22, +8.39]`, `p_cluster = 0.0016`, `+34 / -10`, McNemar `p = 0.00039`; +2.86 points over Stage-1 `s60`, `[+0.43, +5.48]`, `p_cluster = 0.0453`). Comparing `max` directly with `high` on OOD-454 (+1.10 points, `[-1.12, +3.37]`, `p_cluster = 0.4384`, `+16 / -11`), `max` went `+9` wins and `0` losses on the `313 / 454` natural-stop outputs (`97.44%` vs. `94.57%`) and `+7` wins / `11` losses on the `141 / 454` outputs that hit the `24,576`-token cap and required budget forcing.
+
+Across all 136 OOD builds whose binary crashes under ASan, Stage-2 `max` preserves **`129/136` crashes** (`47/48` RealWorld-CVE, `54/54` Crash-Parity, `28/34` ARM64, `0` failed to compile) and Stage-2 `high` preserves `127/136` (`45/48` CVE, `54/54` Crash-Parity, `28/34` ARM64). Automated AST audits found `0` passing forbidden constructs, `0` `#define` aliases, and `0` unmatched `exit()` calls (`5` total AST inventions across 454 outputs at `max`, `0` on RealWorld-CVE and ARM64).
 
 ## Training summary
 
@@ -85,12 +94,14 @@ Expert factors use the `x @ A @ B` layout (`alpha / r = 1.0`). When merging into
 ## Citation
 
 ```bibtex
-@misc{chandelkar2026rosetta,
-  title  = {Rosetta: Reinforcement Learning for Binary Decompilation via Differential Execution},
-  author = {Chandelkar, Rahul},
-  year   = {2026},
-  month  = dec,
-  note   = {Rosetta-GLM-5.3-Flash rank-32 LoRA adapter (Apache-2.0)},
-  url    = {https://rosetta.rcx86.me/}
+@article{chandelkar2026rosetta,
+  title         = {Rosetta: Reinforcement Learning for Binary Decompilation via Differential Execution},
+  author        = {Chandelkar, Rahul},
+  year          = {2026},
+  month         = dec,
+  eprint        = {2612.12500},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2612.12500}
 }
 ```

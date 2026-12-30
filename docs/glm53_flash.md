@@ -8,7 +8,7 @@ All evaluation numbers below come directly from the raw `summary.json`, `*_recor
 
 | Role | Run | LoRA (`r`/`alpha`) | Resumable Fireworks state (`--init_state`) | Public / downloadable artifact | Blind `pass@1` summary |
 | --- | --- | :---: | --- | --- | --- |
-| **Flagship (Stage-2 polish, cum. s90)** | `glm53_rosetta_high_s2_p40_a1` (40 steps, best @ s30) | `32/32` | `rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030` | Public Fireworks model `accounts/rcx86/models/rosetta-glm53-s2-s90-best-s0030` · [tar.zst (3.65 GiB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) | Track B **94.21% / 92.68%** (4,983 tok) · 8-Bench **86.43%** (1,280/1,481) · OOD-454 **92.51%** (420/454) |
+| **Flagship (Stage-2 polish, cum. s90)** | `glm53_rosetta_high_s2_p40_a1` (40 steps, best @ s30) | `32/32` | `rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030` | Public Fireworks model `accounts/rcx86/models/rosetta-glm53-s2-s90-best-s0030` · [tar.zst (3.65 GiB)](https://pub-4ea8c8f3f3f74c32bdfdf9bf08d87d3c.r2.dev/rosetta-glm53-s2-s90-best-s0030.tar.zst) | Track B **94.21% / 92.68%** (`high`, 4,983 tok) · 8-Bench **86.43%** (`high`, 1,280/1,481) · OOD-454 **93.61%** (`max`, 425/454) / **92.51%** (`high`, 420/454) |
 | **Stage-1 RLVR (s60)** | `glm53_rosetta_high_free_s60_a2` (60 steps, best @ s60) | `32/32` | `rcx86/run-2fbb2f419260496b9f4faf27945ef5fc/st-best-s0060` | Sampler snapshot `rcx86/run-2fbb2f419260496b9f4faf27945ef5fc/best-s0060-f3b052eb` | Track B 91.77% / 90.09% (2,797 tok) · 8-Bench 85.08% (1,260/1,481) · OOD-454 90.75% (412/454) |
 | **Early low-effort run (s30)** | `glm53_rosetta_s60_srv_a1` (low effort, best @ s30) | `32/64` *(legacy)* | `rcx86/run-3f21a1e46f8e46bd99fcd9b9f82cb5d0/st-best-s0030` | Sampler snapshot `rcx86/run-3f21a1e46f8e46bd99fcd9b9f82cb5d0/best-s0030-d1ecf20d` | Track B 82.32% / 79.88% (155 tok, 0 BF) · 8-Bench 73.33% · OOD-454 75.33% |
 
@@ -28,13 +28,19 @@ c0bb8d4da0354fb99458901a2f388c6edb203ee749973b6dd1e821316dc25b5f  rosetta-glm53-
 | Base GLM-5.3-Flash (`high`, 0 RL) | 90.40 / 88.11 | 1,866.7 | | | | 88.33 (`401/454`) | 95.81 |
 | GLM-5.3-Flash fast RL (`low`, s30) | 82.32 / 79.88 | **154.5** | 72.71 / 68.75 | 73.33 (`1,086/1,481`) | **139.1** | 75.33 (`342/454`) | **98.24** |
 | GLM-5.3-Flash Stage-1 (`high`, s60) | 91.77 / 90.09 | 2,797.3 | 85.52 / 82.62 | 85.08 (`1,260/1,481`) | 2,635.1 | 90.75 (`412/454`) | 97.36 |
-| **GLM-5.3-Flash Stage-2 (`high`, s90)** | **94.21 / 92.68** | 4,983.2 | **87.20 / 84.30** | **86.43 (`1,280/1,481`)** | 5,030.4* | **92.51 (`420/454`)** | 97.36 |
+| **GLM-5.3-Flash Stage-2 (`high`, s90)** | **94.21 / 92.68** | 4,983.2 | **87.20 / 84.30** | **86.43 (`1,280/1,481`)** | 5,030.4* | 92.51 (`420/454`) | 97.36 |
+| **GLM-5.3-Flash Stage-2 (`max`, s90)**† | | | | | | **93.61 (`425/454`)** | 97.80 |
 | Rosetta `Inkling-2-Mini` (`high`) | 86.59 / 83.54 | 8,783.0 | 78.20 / 74.09 | 81.09 (`1,201/1,481`) | 7,860.8 | 91.41 (`415/454`) | 97.60 |
-| GPT-6 Astra (`medium`, raw / struct-dedup) | 96.65 / — | | | | | 88.55 / 91.41 | 95.4 / 98.2 |
-| Claude Opus 5.5 (`medium`, raw / struct-dedup) | 99.85 / — | | | | | 82.82 / **94.93** | 87.4 / 100.0 |
+| DeepSeek-V4.1-Flash (`552B`, `high`) | | | | | | 93.39 (`424/454`) | |
+| DeepSeek-V4-Pro (`1.6T`, `high`) | | | | | | 93.17 (`423/454`) | |
+| GLM-5.4 (`~750B`, `high`) | | | | | | 91.41 (`415/454`) | |
+| GPT-6 Astra (`medium`, raw / struct-dedup) | 96.65 / n/a | | | | | 88.55 / 91.41 | 95.4 / 98.2 |
+| Claude Opus 5.5 (`medium`, raw / struct-dedup) | 99.85 / n/a | | | | | 82.82 / **94.93** | 87.4 / 100.0 |
 | *Rosetta-Repair (`Inkling`, 3 blind turns)* | | | *88.87 / 88.11* | *90.48 (`1,340/1,481`)* | *3,555.3* | *95.59 (`434/454`)* | *98.90* |
 
-*\*8-Bench token average for Stage-2 s90 is computed across 1,479 recorded generations (2 MBPP rows returned empty status during caching and were counted as misses in the 1,481 denominator).*
+*\*8-Bench token average for Stage-2 s90 (`high`) is computed across 1,479 recorded generations (2 MBPP rows returned empty status during caching and were counted as misses in the 1,481 denominator).*
+
+*†`max` (`xhigh`, `max_tokens=24576`, `bf_max_tokens=1600`) was evaluated on the complete 454-function OOD-454 suite (`0` API errors).*
 
 ### B. Paired significance tests (function-clustered bootstrap and exact McNemar)
 
@@ -42,14 +48,17 @@ Using 5,000 paired bootstrap resamples clustered by unique source function (`164
 
 | Comparison | Split (`N` / clusters) | Metric | Delta | Clustered 95% CI | `p_cluster` | Wins / Losses | McNemar `p` |
 | --- | --- | --- | ---: | --- | ---: | ---: | ---: |
-| Stage-2 s90 vs. Base (`high`) | Track B (`656` / 164) | Re-exe | **+3.81 pts** | `[+1.37, +6.40]` | `0.0050` | `+43 / -18` | `0.0019` |
-| Stage-2 s90 vs. Base (`high`) | Track B (`656` / 164) | Fuzz match | **+4.57 pts** | `[+1.98, +7.16]` | `0.0013` | `+48 / -18` | `0.00029` |
-| Stage-2 s90 vs. Stage-1 s60 | Track B (`656` / 164) | Re-exe | **+2.44 pts** | `[+0.15, +4.73]` | `0.0457` | `+35 / -19` | `0.0402` |
-| Stage-2 s90 vs. Base (`high`) | OOD-454 (`454` / 169) | Fuzz match | **+4.19 pts** | `[+1.77, +6.79]` | `0.0019` | `+28 / -9` | `0.0026` |
-| Stage-2 s90 vs. Stage-1 s60 | OOD-454 (`454` / 169) | Fuzz match | +1.76 pts | `[-0.43, +3.96]` | `0.1726` | `+20 / -12` | `0.215` |
-| Stage-2 s90 vs. Base (`low`) | 8-Bench (`1,481` / 494) | Fuzz match | **+8.78 pts** | `[+6.30, +11.31]` | `< 1e-4` | `+187 / -57` | `2.45e-17` |
+| Stage-2 s90 (`high`) vs. Base (`high`) | Track B (`656` / 164) | Re-exe | **+3.81 pts** | `[+1.37, +6.40]` | `0.0050` | `+43 / -18` | `0.0019` |
+| Stage-2 s90 (`high`) vs. Base (`high`) | Track B (`656` / 164) | Fuzz match | **+4.57 pts** | `[+1.98, +7.16]` | `0.0013` | `+48 / -18` | `0.00029` |
+| Stage-2 s90 (`high`) vs. Stage-1 s60 (`high`) | Track B (`656` / 164) | Re-exe | **+2.44 pts** | `[+0.15, +4.73]` | `0.0457` | `+35 / -19` | `0.0402` |
+| Stage-2 s90 (`high`) vs. Base (`high`) | OOD-454 (`454` / 169) | Fuzz match | **+4.19 pts** | `[+1.77, +6.79]` | `0.0019` | `+28 / -9` | `0.0026` |
+| Stage-2 s90 (`high`) vs. Stage-1 s60 (`high`) | OOD-454 (`454` / 169) | Fuzz match | +1.76 pts | `[-0.43, +3.96]` | `0.1726` | `+20 / -12` | `0.215` |
+| **Stage-2 s90 (`max`) vs. Base (`high`)** | OOD-454 (`454` / 169) | Fuzz match | **+5.29 pts** | `[+2.22, +8.39]` | `0.0016` | `+34 / -10` | `0.00039` |
+| **Stage-2 s90 (`max`) vs. Stage-1 s60 (`high`)** | OOD-454 (`454` / 169) | Fuzz match | **+2.86 pts** | `[+0.43, +5.48]` | `0.0453` | `+21 / -8` | `0.0241` |
+| Stage-2 s90 (`max`) vs. Stage-2 s90 (`high`) | OOD-454 (`454` / 169) | Fuzz match | +1.10 pts | `[-1.12, +3.37]` | `0.4384` | `+16 / -11` | `0.442` |
+| Stage-2 s90 (`high`) vs. Base (`low`) | 8-Bench (`1,481` / 494) | Fuzz match | **+8.78 pts** | `[+6.30, +11.31]` | `< 1e-4` | `+187 / -57` | `2.45e-17` |
 
-Stage-2 over Base (`high`) is clear on both Track B and OOD-454. Stage-2 over Stage-1 is clear on Track B (+2.44 pts, `p_cluster = 0.0457`) and positive but within noise on OOD-454 (+1.76 pts, CI crosses zero).
+Stage-2 over Base (`high`) is clear at both `high` and `max` effort. At `max` effort, Stage-2 also clears Stage-1 (`s60`) on OOD-454 (+2.86 pts, `p_cluster = 0.0453`). Comparing `max` directly against `high` on the same `s90` checkpoint (+1.10 pts, CI crosses zero, `+16 / -11` total), splitting by whether `<think>` hit the `24,576`-token cap explains every regression: on the `313 / 454` functions where `<think>` closed naturally (`bf=0`), `max` went **`+9` wins and `0` losses** over `high` (`97.44%` vs. `94.57%`), while on the `141 / 454` functions cut off at `24,576` tokens and closed by budget forcing (`bf=1`), `max` went `+7` wins and `11` losses (`85.11%` vs. `87.94%`), accounting for **all `11 / 11`** losses.
 
 ### C. OOD-454 splits and crash preservation
 
@@ -58,9 +67,12 @@ Stage-2 over Base (`high`) is clear on both Track B and OOD-454. Stage-2 over St
 | Base GLM-5.3 (`low`) | 80.21 (`77/96`) | 89.83 (`106/118`) | 95.00 (`57/60`) | 88.33 (`159/180`) | 87.89 (`399/454`) | 239.5 | 123/136 (`123/134` built) |
 | Base GLM-5.3 (`high`) | 78.12 (`75/96`) | 93.22 (`110/118`) | 91.67 (`55/60`) | 89.44 (`161/180`) | 88.33 (`401/454`) | 1,014.0 | 118/136 (`118/127` built) |
 | Stage-1 (`s60`, `high`) | 87.50 (`84/96`) | **95.76 (`113/118`)** | 91.67 (`55/60`) | 88.89 (`160/180`) | 90.75 (`412/454`) | 1,927.5 | 124/136 (`124/133` built) |
-| **Stage-2 (`s90`, `high`)** | **89.58 (`86/96`)** | 93.22 (`110/118`) | **96.67 (`58/60`)** | **92.22 (`166/180`)** | **92.51 (`420/454`)** | 3,909.3 | **127/136 (`127/135` built)** |
+| Stage-2 (`s90`, `high`) | 89.58 (`86/96`) | 93.22 (`110/118`) | 96.67 (`58/60`) | **92.22 (`166/180`)** | 92.51 (`420/454`) | 3,909.3 | 127/136 (`127/135` built) |
+| **Stage-2 (`s90`, `max`)** | **94.79 (`91/96`)** | 93.22 (`110/118`) | **98.33 (`59/60`)** | 91.67 (`165/180`) | **93.61 (`425/454`)** | 14,722.7 | **129/136 (`129/136` built)** |
 
-Crash preservation breakdown for Stage-2 `s90` across the 136 OOD functions whose reference binary crashes under ASan: `45/47` built (`45/48` total, 95.74%) on RealWorld-CVE, `54/54` (100.0%) on Crash-Parity, and `28/34` (82.35%) on ARM64. Mean AST inventions are `0.00` on RealWorld-CVE, Zero-Contam, and ARM64.
+Crash preservation breakdown across the 136 OOD functions whose reference binary crashes under ASan:
+- **Stage-2 `s90` (`max`):** **`129/136` kept** (`0` failed to compile, `7` erased): `47/48` (97.92%) on RealWorld-CVE, `54/54` (100.0%) on Crash-Parity, and `28/34` (82.35%) on ARM64, tying 1.6T DeepSeek-V4-Pro (`129/136`). Total AST inventions across all 454 outputs: `5` (`2` fields, `1` type, `2` non-compiling callees on Zero-Contam; `0` inventions on RealWorld-CVE and ARM64; `0` passing forbidden constructs).
+- **Stage-2 `s90` (`high`):** `127/136` kept (`1` failed to compile, `8` erased): `45/47` built (`45/48` total, 93.75%) on RealWorld-CVE, `54/54` (100.0%) on Crash-Parity, and `28/34` (82.35%) on ARM64. Total AST inventions across all 454 outputs: `6` (`4` fields, `2` types, `0` callees; `0` inventions on RealWorld-CVE, Zero-Contam, and ARM64).
 
 ### D. Remaining 8-Bench splits and Track B by optimization level
 
@@ -184,7 +196,25 @@ PYTHONPATH=. python -u scripts/run_fw_rl_resilient.py \
   --save_state_every 3
 ```
 
-### Full 9-benchmark evaluation (run sequentially)
+### Parallel single-session `--reasoning_effort max` evaluation
+
+`scripts/eval_glm53_max_parallel.py` opens one Serverless session (`with_optimizer=False`), publishes `eval0` once, holds a single semaphore lease across pass-1 and pass-2 budget forcing, and writes incremental `*_gens.jsonl` caches so interrupted runs resume cleanly:
+
+```bash
+export CKPT="rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030"
+
+# OOD-454 at max effort -> 93.61% (425/454), 94.79% RealWorld-CVE, 98.33% Crash-Parity, 129/136 crashes kept
+PYTHONPATH=. python -u scripts/eval_glm53_max_parallel.py \
+  --tag glm53_s2_s90_max_ood454 --model glm-5p3-flash --training_tier free \
+  --lora_rank 32 --lora_alpha 32 --init_state "$CKPT" \
+  --reasoning_effort max --max_tokens 24576 --bf_max_tokens 1600 \
+  --max_inflight 20 --workers 16 --http_timeout 1200 \
+  --splits realworld_cve,zerocontam,crash_parity,arm64_cross_isa
+```
+
+*(Omit `--splits` to run all 9 splits in priority tiers inside the same session, or pass `--auto_wait_free_slot` to wait read-only if another session is active.)*
+
+### Full 9-benchmark `high` evaluation (run sequentially)
 
 ```bash
 export CKPT="rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030"
@@ -220,5 +250,5 @@ PYTHONPATH=. python -u eval/eval_fireworks.py \
 ### Offline tests
 
 ```bash
-PYTHONPATH=. pytest -q tests/test_fireworks_rl.py tests/test_verifier.py tests/test_wave1_upgrades.py
+PYTHONPATH=. pytest -q tests/test_eval_glm53_max_parallel.py tests/test_fireworks_rl.py tests/test_verifier.py tests/test_wave1_upgrades.py
 ```

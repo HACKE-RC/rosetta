@@ -85,20 +85,22 @@ BASE = [("low", 5422.7, 76.83), ("high", 14402.0, 72.87)]
 GLM53_OOD454 = [
     ("Rosetta-Repair", "Inkling-2-Mini with up to two repair turns", 95.59, "repair"),
     ("Claude Opus 5.5", "medium reasoning, typedefs deduplicated", 94.93, "frontier"),
+    ("Rosetta-GLM-5.3 (Stage-2)", "max effort, cum. s90, single pass", 93.61, "ours"),
+    ("DeepSeek-V4.1-Flash", "552B (16B active), high effort", 93.39, "frontier"),
+    ("DeepSeek-V4-Pro", "1.6T (49B active), high effort", 93.17, "frontier"),
     ("Rosetta-GLM-5.3 (Stage-2)", "high effort, cum. s90, single pass", 92.51, "ours"),
     ("Rosetta (Inkling-2-Mini)", "high effort, single pass", 91.41, "other"),
+    ("GLM-5.4", "~750B MoE, high effort", 91.41, "frontier"),
     ("GPT-6 Astra", "medium reasoning, typedefs deduplicated", 91.41, "frontier"),
     ("Rosetta-GLM-5.3 (Stage-1)", "high effort, s60, single pass", 90.75, "ours"),
     ("Raw Ghidra 12.2", "no rewriting", 88.99, "other"),
-    ("GPT-6 Astra", "medium reasoning, as generated", 88.55, "frontier"),
     ("Base GLM-5.3-Flash", "no adapter, high effort", 88.33, "other"),
-    ("Claude Opus 5.5", "medium reasoning, as generated", 82.82, "frontier"),
     ("SK2Decompile-6.7B", "open-weight decompiler", 50.44, "other"),
 ]
 GLM53_OOD454_LEGEND = [
     ("ours", "Rosetta-GLM-5.3, single pass"),
     ("repair", "Rosetta-Repair (3 turns)"),
-    ("frontier", "Frontier APIs"),
+    ("frontier", "Frontier & open models"),
     ("other", "Inkling, base & controls"),
 ]
 
