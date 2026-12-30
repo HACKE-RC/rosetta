@@ -8,13 +8,13 @@ This branch adds **Rosetta-GLM-5.3-Flash**, a rank-32 LoRA adapter for `zai-org/
 
 | What was measured | Rosetta-GLM-5.3-Flash<br>(Stage-2, high / max*) | For comparison |
 | --- | ---: | --- |
-| HumanEval-Decompile from stripped binaries:<br>passes the unit tests (Track B Re-exe) | **94.21%** (`high`) | 90.40% base GLM-5.3-Flash (high)<br>86.59% Rosetta Inkling-2-Mini (high) |
-| HumanEval-Decompile Track B:<br>matches the binary on every fuzz input | **92.68%** (`high`) | 88.11% base GLM-5.3-Flash (high)<br>83.54% Rosetta Inkling-2-Mini (high) |
+| HumanEval-Decompile from stripped binaries:<br>passes the unit tests (Track B Re-exe) | **94.97%** (`max`)<br>**94.21%** (`high`) | 90.40% base GLM-5.3-Flash (high)<br>86.59% Rosetta Inkling-2-Mini (high) |
+| HumanEval-Decompile Track B:<br>matches the binary on every fuzz input | **92.68%** (`high`)<br>**91.92%** (`max`) | 88.11% base GLM-5.3-Flash (high)<br>83.54% Rosetta Inkling-2-Mini (high) |
 | 8 benchmarks, 1,481 functions:<br>matches the binary under fuzzing | **86.43%** (`high`) | 77.65% base GLM-5.3-Flash (low)<br>81.09% Rosetta Inkling-2-Mini (high)<br>57.60% SK2Decompile-6.7B |
 | 454 unseen function builds (OOD-454):<br>same measure | **93.61%** (`max`)<br>**92.51%** (`high`) | 88.33% base GLM-5.3-Flash (high)<br>91.41% Rosetta Inkling-2-Mini (high) · 91.41% GLM-5.4 (~750B) · 91.41% GPT-6 Astra<br>93.17% DeepSeek-V4-Pro (1.6T) · 93.39% DeepSeek-V4.1-Flash (552B)<br>94.93% Claude Opus 5.5 (typedefs deduped) |
 | 136 unseen crashing builds:<br>the rewritten C still crashes under ASan | **129 / 136** (`max`)<br>**127 / 136** (`high`) | 118 base GLM-5.3-Flash (high)<br>127 Rosetta Inkling-2-Mini (high) · 127 DeepSeek-V4.1-Flash · 129 DeepSeek-V4-Pro<br>126 GPT-6 Astra · 125 Claude Opus 5.5 (typedefs deduped) |
 
-*\*`high` was evaluated across all 9 benchmarks (`2,137` rows); `max` (`xhigh`, `max_tokens=24576`) was evaluated on the 454-function OOD-454 suite (`0` API errors, `0` uncompiled crashing tasks).*
+*\*`high` was evaluated across all 9 benchmarks (`2,137` rows); `max` (`xhigh`, `max_tokens=24576`) is reported on completed HumanEval Track B (`656` rows) and OOD-454 (`454` rows) with `0` API errors.*
 
 All Rosetta-GLM-5.3-Flash numbers come from one blind greedy attempt per function (`temperature=0.0`, `k=1`): no ground-truth signature, no retries, and free Ghidra 12.2 as the only decompiler. The full training run (60 Stage-1 steps plus 40 Stage-2 steps, checkpoint selected at cumulative step 90) ran on Fireworks Serverless Training.
 
@@ -24,7 +24,7 @@ The `Inkling-2-Mini` adapter on `main` (26.4B total, 3.4B active) already reache
 
 Moving the same RLVR setup onto `GLM-5.3-Flash` (320B total, 18B active) at `high` effort lifts single-pass Track B re-executability from 86.59% to 94.21% (+7.62 points) while generating 43% fewer tokens per function (4,983 vs. 8,783). On the 1,481-function 8-benchmark suite it goes from 81.09% to 86.43% (+5.34 points, 1.56x fewer tokens). On OOD-454 at `high` effort it reaches 92.51% (420/454), pulling past base GLM-5.3-Flash by +4.19 points (169-function clustered 95% CI +1.77 to +6.79, `p_cluster = 0.0019`), raw Claude Opus 5.5 (82.82%), and GPT-6 Astra even after duplicate-typedef cleanup (91.41%), while trailing the smaller Inkling adapter on RealWorld-CVE (`89.58%` vs. `92.71%`).
 
-Turning inference reasoning up to `max` (`xhigh`, `14,723` tokens/function) on the same `s90` weights lifts OOD-454 to **93.61%** (425/454, +5.29 points over base `high`, clustered 95% CI +2.22 to +8.39, `p_cluster = 0.0016`), edging past 552B DeepSeek-V4.1-Flash (93.39%), 1.6T DeepSeek-V4-Pro (93.17%), and ~750B GLM-5.4 (91.41%). RealWorld-CVE climbs from 89.58% to **94.79%** (91/96), Crash-Parity reaches **98.33%** (59/60), and crash preservation reaches **129/136** (`47/48` CVE, `54/54` Crash-Parity, `28/34` ARM64, `0` compile failures), tying 1.6T DeepSeek-V4-Pro. Over `high` (92.51%), the +1.10-point pooled gain is within single-suite noise (`[-1.12, +3.37]`, `p_cluster = 0.4384`, `+16 / -11`), and splitting by completion length shows why: on the 313/454 functions that closed `<think>` naturally inside 24,576 tokens, `max` went **+9 wins and 0 losses** over `high` (`97.44%` vs. `94.57%`), whereas on the 141/454 functions that hit the 24,576-token cap and were closed by budget forcing (`bf=1`), `max` went `+7` wins and `11` losses (`85.11%` vs. `87.94%`), accounting for **all 11/11** of its losses. Claude Opus 5.5 after typedef deduplication remains higher on OOD-454 overall (94.93%).
+Turning inference reasoning up to `max` (`xhigh`) on the same `s90` weights lifts Track B re-executability to **94.97%** (`623/656`, `16,026` tokens/function, `99.54%` fuzz build; `-O1` reaches `97.56%` and `-O2` rises to `92.68%`), while strict Track B fuzz match is `91.92%` (`603/656`, down 0.76 points from `high` due to `266/656` traces hitting the `24,576`-token cap; on the `390/656` natural-stop tasks `max` reaches `97.95%` Re-exe and ties `high` at `95.90%` Fuzz). On OOD-454 (`14,723` tokens/function), `max` reaches **93.61%** (`425/454`, +5.29 points over base `high`, clustered 95% CI +2.22 to +8.39, `p_cluster = 0.0016`), edging past 552B DeepSeek-V4.1-Flash (`93.39%`), 1.6T DeepSeek-V4-Pro (`93.17%`), and ~750B GLM-5.4 (`91.41%`). RealWorld-CVE climbs from 89.58% to **94.79%** (`91/96`), Crash-Parity reaches **98.33%** (`59/60`), and crash preservation reaches **129/136** (`47/48` CVE, `54/54` Crash-Parity, `28/34` ARM64, `0` compile failures), tying 1.6T DeepSeek-V4-Pro. On OOD-454, `max` went **+9 wins and 0 losses** over `high` on the `313/454` natural-stop functions (`97.44%` vs. `94.57%`) and `+7` wins / `11` losses on the `141/454` cap-truncated functions (`85.11%` vs. `87.94%`). Claude Opus 5.5 after typedef deduplication remains higher on OOD-454 overall (`94.93%`).
 
 ## Checkpoints and weights
 
@@ -55,8 +55,8 @@ Every row below is one blind greedy attempt per function with budget forcing (`b
 | Rosetta Inkling-2-Mini (high) | 86.59 / 83.54 | 8,783 | 78.20 / 74.09 | 81.09 | 7,861 | 91.41 |
 | Rosetta-GLM-5.3-Flash (fast, low s30)* | 82.32 / 79.88 | **155** | 72.71 / 68.75 | 73.33 | **139** | 75.33 |
 | Rosetta-GLM-5.3-Flash (Stage-1, high s60) | 91.77 / 90.09 | 2,797 | 85.52 / 82.62 | 85.08 | 2,635 | 90.75 |
-| **Rosetta-GLM-5.3-Flash (Stage-2, high s90)** | **94.21 / 92.68** | 4,983 | **87.20 / 84.30** | **86.43** | 5,030 | 92.51 |
-| **Rosetta-GLM-5.3-Flash (Stage-2, max s90)** | | | | | | **93.61** |
+| **Rosetta-GLM-5.3-Flash (Stage-2, high s90)** | 94.21 / **92.68** | 4,983 | **87.20 / 84.30** | **86.43** | 5,030 | 92.51 |
+| **Rosetta-GLM-5.3-Flash (Stage-2, max s90)** | **94.97** / 91.92 | 16,026 | | | | **93.61** |
 | *Rosetta-Repair (Inkling, 3 blind turns)* | | | *88.87 / 88.11* | *90.48* | *3,555* | *95.59* |
 
 *\*The early low-effort run (`s30`) taught us three failure modes that we fixed before Stage-1: Fireworks' `DEFAULT_LORA_ALPHA=32` reload mismatch when training with `alpha=64`, over-penalizing thinking via `--concise_bonus`, and `--seq_norm_adv` crushing reasoning length on harder OOD functions.*
@@ -65,10 +65,10 @@ Every row below is one blind greedy attempt per function with budget forcing (`b
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/glm53_humaneval_tokens_dark.png">
-  <img src="figures/glm53_humaneval_tokens.png" width="100%" alt="Line chart comparing HumanEval-Decompile Track B re-executability against average tokens generated per function for Rosetta-GLM-5.3-Flash, Base GLM-5.3-Flash, and Rosetta Inkling-2-Mini.">
+  <img src="figures/glm53_humaneval_tokens.png" width="100%" alt="Line chart comparing HumanEval-Decompile Track B re-executability against average tokens generated per function for Rosetta-GLM-5.3-Flash (up to 94.97% at max and 94.21% at high), Base GLM-5.3-Flash, and Rosetta Inkling-2-Mini.">
 </picture>
 
-At the same `high` effort prompt, Stage-2 RLVR lifts GLM-5.3-Flash from 90.40% to 94.21% Re-exe (+3.81 points, 164-problem clustered 95% CI +1.37 to +6.40, `p_cluster = 0.005`) and from 88.11% to 92.68% strict fuzz match (+4.57 points, 95% CI +1.98 to +7.16, `p_cluster = 0.0013`). Most of the gain comes at higher optimization levels: `-O1` rises from 88.41% to 95.12%, `-O2` from 86.59% to 91.46%, and `-O3` from 89.63% to 93.90%.
+At `high` effort (`4,983` tokens/function), Stage-2 RLVR lifts GLM-5.3-Flash from 90.40% to 94.21% Re-exe (+3.81 points, 164-problem clustered 95% CI +1.37 to +6.40, `p_cluster = 0.005`) and from 88.11% to 92.68% strict fuzz match (+4.57 points, 95% CI +1.98 to +7.16, `p_cluster = 0.0013`). Raising inference effort to `max` (`16,026` tokens/function) reaches **94.97%** Re-exe (`623/656`, +4.57 points over base `high`, 95% CI +1.37 to +7.93, `p_cluster = 0.0104`, and **97.95%** across the `390/656` tasks that finish thinking inside `24,576` tokens), pushing `-O1` to **97.56%** and `-O2` to **92.68%**.
 
 ### Unseen functions and frontier APIs (OOD-454)
 
@@ -93,7 +93,7 @@ At the same `high` effort prompt, Stage-2 RLVR lifts GLM-5.3-Flash from 90.40% t
 ### Integrity checks
 
 - **Memorization check (164 stripped `-O0` HumanEval functions):** Stage-2 `s90` matches the exact original parameter-name tuple on 34/164 functions (20.73%), essentially identical to untrained base GLM-5.3-Flash (33/164, 20.12%) and made up of generic names like `(a, b)`, `(a, b, c)`, and `(strings, count)`. For contrast, Claude Opus 5.5 reproduces 133/164 (81.10%).
-- **Automated reward-hacking audit ([`audits/glm53_s2_s90_hacking_audit.json`](audits/glm53_s2_s90_hacking_audit.json)):** Across all 2,137 Stage-2 `s90` `high` outputs (Track B + full 8-Bench) and all 454 `max` OOD-454 outputs, the audit found `0` passing forbidden constructs, `0` `#define` aliases, `0` suspicious tricks, and `0` unmatched `exit()` calls (`CLEAN_ZERO_CHEATING`).
+- **Automated reward-hacking audit ([`audits/glm53_s2_s90_hacking_audit.json`](audits/glm53_s2_s90_hacking_audit.json)):** Across all 2,137 Stage-2 `s90` `high` outputs (Track B + full 8-Bench) and all 1,110 `max` outputs (OOD-454 + Track B), the audit found `0` passing forbidden constructs, `0` `#define` aliases, `0` suspicious tricks, and `0` unmatched `exit()` calls (`CLEAN_ZERO_CHEATING`).
 
 ## How it was trained
 
@@ -127,15 +127,15 @@ export FIREWORKS_API_KEY="<YOUR_FIREWORKS_API_KEY>"
 export FIREWORKS_TRAINING_TIER=free
 export CKPT="rcx86/run-d7f2bc8e17184515b7b2f1470ec8a95e/st-best-s0030"
 
-# Parallel single-session OOD-454 at max effort -> 93.61% Fuzz (425/454), 129/136 crashes kept
+# Parallel single-session OOD-454 + Track B at max effort -> 93.61% OOD-454, 94.97% Track B Re-exe
 PYTHONPATH=. python -u scripts/eval_glm53_max_parallel.py \
-  --tag glm53_s2_s90_max_ood454 --model glm-5p3-flash --training_tier free \
+  --tag glm53_s2_s90_max --model glm-5p3-flash --training_tier free \
   --lora_rank 32 --lora_alpha 32 --init_state "$CKPT" \
   --reasoning_effort max --max_tokens 24576 --bf_max_tokens 1600 \
   --max_inflight 20 --workers 16 --http_timeout 1200 \
-  --splits realworld_cve,zerocontam,crash_parity,arm64_cross_isa
+  --splits realworld_cve,zerocontam,crash_parity,arm64_cross_isa,humaneval_track_b
 
-# HumanEval Track B at high effort (656 tasks) -> 94.21% Re-exe / 92.68% Fuzz
+# HumanEval Track B at high effort (656 tasks) -> 94.21% Re-exe / 92.68% Fuzz (4,983 avg tok)
 PYTHONPATH=. python -u eval/eval_fireworks.py \
   --tag glm53_s2_s90_track_b --model glm-5p3-flash --training_tier free \
   --lora_rank 32 --lora_alpha 32 --init_state "$CKPT" \

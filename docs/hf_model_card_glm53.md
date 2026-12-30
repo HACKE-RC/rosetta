@@ -35,8 +35,8 @@ Every score below is one greedy attempt (`temperature=0.0`, `k=1`) with ground-t
 | Base GLM-5.3-Flash (`low`, 0 RL) | 80.64 / 77.29 | 73.63 / 70.43 | 77.65 (`1,150/1,481`) | 87.89 (`399/454`) | 96.92 |
 | Base GLM-5.3-Flash (`high`, 0 RL) | 90.40 / 88.11 | | | 88.33 (`401/454`) | 95.81 |
 | Stage-1 RLVR (`s60`, `high`) | 91.77 / 90.09 | 85.52 / 82.62 | 85.08 (`1,260/1,481`) | 90.75 (`412/454`) | 97.36 |
-| **Rosetta-GLM-5.3-Flash Stage-2 (`s90`, `high`)** | **94.21 / 92.68** | **87.20 / 84.30** | **86.43 (`1,280/1,481`)** | 92.51 (`420/454`) | 97.36 |
-| **Rosetta-GLM-5.3-Flash Stage-2 (`s90`, `max`)**\* | | | | **93.61 (`425/454`)** | **97.80** |
+| **Rosetta-GLM-5.3-Flash Stage-2 (`s90`, `high`)** | 94.21 / **92.68** | **87.20 / 84.30** | **86.43 (`1,280/1,481`)** | 92.51 (`420/454`) | 97.36 |
+| **Rosetta-GLM-5.3-Flash Stage-2 (`s90`, `max`)**\* | **94.97** / 91.92 | | | **93.61 (`425/454`)** | **97.80** |
 | Rosetta `Inkling-2-Mini` (`high`) | 86.59 / 83.54 | 78.20 / 74.09 | 81.09 (`1,201/1,481`) | 91.41 (`415/454`) | 97.60 |
 | DeepSeek-V4.1-Flash (`552B`, `high`) | | | | 93.39 (`424/454`) | |
 | DeepSeek-V4-Pro (`1.6T`, `high`) | | | | 93.17 (`423/454`) | |
@@ -44,7 +44,7 @@ Every score below is one greedy attempt (`temperature=0.0`, `k=1`) with ground-t
 | GPT-6 Astra (`medium`, raw / struct-dedup) | 96.65 / n/a | | | 88.55 / 91.41 | 95.4 / 98.2 |
 | Claude Opus 5.5 (`medium`, raw / struct-dedup) | 99.85 / n/a | | | 82.82 / **94.93** | 87.4 / 100.0 |
 
-*\*`max` (`xhigh`, `max_tokens=24576`, `14,722.7` avg tok) was evaluated on the 454-function OOD-454 suite (`0` API errors).*
+*\*`max` (`xhigh`, `max_tokens=24576`) is reported on completed HumanEval Track B (`656` rows, `16,026.3` avg tok, `99.54%` fuzz build, `-O0/-O1/-O2/-O3` Re-exe `96.95 / 97.56 / 92.68 / 92.68`) and OOD-454 (`454` rows, `14,722.7` avg tok) with `0` API errors.*
 
 ### OOD-454 breakdown (`N = 454`)
 
@@ -57,7 +57,7 @@ Every score below is one greedy attempt (`temperature=0.0`, `k=1`) with ground-t
 | **Pooled OOD-454** | **454** | **88.33% (`401/454`)** | **90.75% (`412/454`)** | **92.51% (`420/454`)** | **93.61% (`425/454`)** |
 | **Crashes kept** | **136** | 118 / 136 | 124 / 136 | 127 / 136 | **129 / 136** (`0` uncompiled) |
 
-Over Base GLM-5.3-Flash (`high`), Stage-2 adds +3.81 points on Track B Re-exe (164-problem clustered 95% CI `[+1.37, +6.40]`, `p_cluster = 0.005`), +4.57 points on Track B Fuzz (`[+1.98, +7.16]`, `p_cluster = 0.0013`), +4.19 points on OOD-454 at `high` effort (`[+1.77, +6.79]`, `p_cluster = 0.0019`), and **+5.29 points on OOD-454 at `max` effort** (`[+2.22, +8.39]`, `p_cluster = 0.0016`, `+34 / -10`, McNemar `p = 0.00039`; +2.86 points over Stage-1 `s60`, `[+0.43, +5.48]`, `p_cluster = 0.0453`). Comparing `max` directly with `high` on OOD-454 (+1.10 points, `[-1.12, +3.37]`, `p_cluster = 0.4384`, `+16 / -11`), `max` went `+9` wins and `0` losses on the `313 / 454` natural-stop outputs (`97.44%` vs. `94.57%`) and `+7` wins / `11` losses on the `141 / 454` outputs that hit the `24,576`-token cap and required budget forcing.
+Over Base GLM-5.3-Flash (`high`), Stage-2 adds +3.81 points on Track B Re-exe at `high` effort (164-problem clustered 95% CI `[+1.37, +6.40]`, `p_cluster = 0.005`) and **+4.57 points at `max` effort** (`[+1.37, +7.93]`, `p_cluster = 0.0104`, `+51 / -21`; +3.20 points over Stage-1 `s60`, `p_cluster = 0.0366`), plus +4.19 points on OOD-454 at `high` effort (`[+1.77, +6.79]`, `p_cluster = 0.0019`) and **+5.29 points at `max` effort** (`[+2.22, +8.39]`, `p_cluster = 0.0016`, `+34 / -10`, McNemar `p = 0.00039`; +2.86 points over Stage-1 `s60`, `p_cluster = 0.0453`). On natural-stop outputs that finish `<think>` within `24,576` tokens, `max` reaches `97.95%` Re-exe (`382/390`) on Track B (`95.90%` Fuzz) and goes `+9` wins / `0` losses over `high` on OOD-454 (`97.44%` vs. `94.57%`), while cap-truncated (`bf=1`) traces account for the `-0.76 pt` Track B strict-fuzz dip and all `11 / 11` OOD-454 losses.
 
 Across all 136 OOD builds whose binary crashes under ASan, Stage-2 `max` preserves **`129/136` crashes** (`47/48` RealWorld-CVE, `54/54` Crash-Parity, `28/34` ARM64, `0` failed to compile) and Stage-2 `high` preserves `127/136` (`45/48` CVE, `54/54` Crash-Parity, `28/34` ARM64). Automated AST audits found `0` passing forbidden constructs, `0` `#define` aliases, and `0` unmatched `exit()` calls (`5` total AST inventions across 454 outputs at `max`, `0` on RealWorld-CVE and ARM64).
 

@@ -106,7 +106,7 @@ GLM53_OOD454_LEGEND = [
 
 # Track B accuracy vs tokens for GLM-5.3-Flash alongside Inkling Rosetta.
 GLM53_BASE = [("low", 376.3, 80.64), ("high", 1866.7, 90.40)]
-GLM53_RL = [("Stage-1 (s60)", 2797.3, 91.77), ("Stage-2 (s90)", 4983.2, 94.21)]
+GLM53_RL = [("Stage-1 (s60)", 2797.3, 91.77), ("Stage-2 (s90, high)", 4983.2, 94.21), ("Stage-2 (s90, max)", 16026.3, 94.97)]
 GLM53_FAST = (154.5, 82.32)
 
 
@@ -292,13 +292,13 @@ def glm53_tokens_figure(theme: Theme) -> Figure:
     ax = fig.add_axes((left / WIDTH, bottom / height, 1 - (left + right) / WIDTH, 1 - (top + bottom) / height))
     ax.set_facecolor("none")
     ax.set_xscale("log")
-    ax.set_xlim(110, 14000)
+    ax.set_xlim(110, 24000)
     ax.set_ylim(78, 97)
     for spine in ax.spines.values():
         spine.set_visible(False)
     ax.set_xticks(
-        [150, 300, 600, 1200, 2500, 5000, 10000],
-        labels=["150", "300", "600", "1,200", "2,500", "5,000", "10,000"],
+        [150, 300, 600, 1200, 2500, 5000, 10000, 16000],
+        labels=["150", "300", "600", "1,200", "2,500", "5,000", "10,000", "16,000"],
     )
     ax.set_yticks([80, 85, 90, 95], labels=["80%", "85%", "90%", "95%"])
     ax.minorticks_off()
@@ -324,7 +324,7 @@ def glm53_tokens_figure(theme: Theme) -> Figure:
     ink_xs, ink_ys = [x for _, x, _ in ROSETTA], [y for _, _, y in ROSETTA]
     ax.plot(ink_xs, ink_ys, color=theme["other"], linewidth=1.4, linestyle=(0, (3, 3)), marker="s", markersize=5.5)
     label(ink_xs[0], ink_ys[0], f"Inkling Rosetta (low) · {ink_ys[0]:.2f}%", (8, -12), "left", "top", False)
-    label(ink_xs[2], ink_ys[2], f"Inkling Rosetta (high) · {ink_ys[2]:.2f}%", (0, -13), "right", "top", False)
+    label(ink_xs[2], ink_ys[2], f"Inkling Rosetta (high) · {ink_ys[2]:.2f}%", (0, 10), "center", "bottom", False)
 
     # Base GLM-5.3-Flash
     (_, bl_x, bl_y), (_, bh_x, bh_y) = GLM53_BASE
@@ -340,7 +340,8 @@ def glm53_tokens_figure(theme: Theme) -> Figure:
     ax.plot([fast_x], [fast_y], color=theme["ours"], marker="o", markersize=7.0)
     label(fast_x, fast_y, f"GLM-5.3 fast (low s30) · {fast_y:.2f}%", (0, 11), "left", "bottom", True)
     label(rl_xs[0], rl_ys[0], f"Stage-1 (s60) · {rl_ys[0]:.2f}%", (10, -8), "left", "top", True)
-    label(rl_xs[1], rl_ys[1], f"Stage-2 (s90) · {rl_ys[1]:.2f}%", (0, 10), "center", "bottom", True)
+    label(rl_xs[1], rl_ys[1], f"Stage-2 (s90, high) · {rl_ys[1]:.2f}%", (0, 10), "center", "bottom", True)
+    label(rl_xs[2], rl_ys[2], f"Stage-2 (s90, max) · {rl_ys[2]:.2f}%", (6, -11), "right", "top", True)
     return fig
 
 

@@ -16,7 +16,7 @@ Exported standalone adapter weights for `Rosetta` live in `exported_adapter_rose
 
 ## Document Index
 
-- **[glm53_flash.md](glm53_flash.md)** - Full benchmark breakdown, paired clustered CIs, training recipe, Fireworks Serverless RLVR invariants, and `shared_outer_v1` adapter layout for **Rosetta-GLM-5.3-Flash** (`Stage-2 s90`, `94.21%` Track B Re-exe, `93.61%` OOD-454 at `max` / `92.51%` at `high`).
+- **[glm53_flash.md](glm53_flash.md)** - Full benchmark breakdown, paired clustered CIs, training recipe, Fireworks Serverless RLVR invariants, and `shared_outer_v1` adapter layout for **Rosetta-GLM-5.3-Flash** (`Stage-2 s90`, `94.97%` Track B Re-exe at `max` / `94.21%` at `high`, `93.61%` OOD-454 at `max` / `92.51%` at `high`).
 - **[hf_model_card_glm53.md](hf_model_card_glm53.md)** - Ready-to-upload Hugging Face model card for the 8-shard SafeTensors adapter.
 - **[definitions.md](definitions.md)** — Exact definitions of tracks (A/B/C), metrics (Re-com, Re-exe, Fuzz Exact Match, `Div|Pass`, Crash Parity/Absence, AST-Read, Inventions), and inference regimes.
 - **[grading.md](grading.md)** — Hardened `bwrap` compilation + execution sandbox, symmetric ASan/UBSan differential fuzzing oracle, Gate-1 AST anti-cheat filter, and `v4`/`v5` composite RL reward equations.
